@@ -29,9 +29,10 @@ done
 
 
 def _env(record):
-    env = dict(os.environ)
-    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
-        env.pop(key, None)
+    # Even git init inherits the pushing repository unless isolated.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    if record is None:
+        return env
     env["PUSH_TEST_RECORD"] = str(record)
     return env
 
@@ -40,7 +41,7 @@ def _run(args, cwd, record=None, check=True):
     result = subprocess.run(
         [str(a) for a in args],
         cwd=str(cwd),
-        env=_env(record) if record is not None else None,
+        env=_env(record),
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -90,6 +91,7 @@ def _make_repo(tmp_path):
     (repo / "gone.txt").write_text("BAD\n", encoding="utf-8")
 
     installed = repo / ".git" / "hooks" / "pre-push"
+    installed.parent.mkdir(exist_ok=True)
     installed.write_bytes(pre_push_bytes)
     _chmod_executable(installed)
 

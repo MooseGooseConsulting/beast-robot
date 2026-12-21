@@ -8,6 +8,9 @@
 set -euo pipefail
 
 repo=$(git rev-parse --show-toplevel)
+# Git exports its own checkout paths to hooks. Nested Git commands must
+# discover the temporary checkout (and any test repositories) instead.
+while read -r name; do unset "$name"; done < <(git rev-parse --local-env-vars)
 tmp=""
 
 cleanup() {
