@@ -386,6 +386,47 @@ class ActivateTest(unittest.TestCase):
         rid = release_id(COMMIT_A, IMAGE_A)
         linked = self.root / "releases" / rid / "b"
         self.assertEqual(linked.read_bytes(), b"payload\n")
+    @unittest.skipIf(IS_WINDOWS, "extracting tar symlinks needs POSIX")
+    def test_symlink_chain_of_40_is_allowed_and_41_is_rejected(self):
+        def chain_tar(name, commit, image, count):
+            extra = [
+                (f"s{i}", tarfile.SYMTYPE,
+                 f"s{i + 1}" if i + 1 < count else "real/file.txt", None)
+                for i in range(count)]
+            return self.tar(name, commit, image,
+                            files={"real/file.txt": b"payload\n"},
+                            extra=extra)
+
+        proc = self.install(chain_tar("chain40.tar", COMMIT_A, IMAGE_A, 40))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        rid_a = release_id(COMMIT_A, IMAGE_A)
+        linked = self.root / "releases" / rid_a / "s0"
+        self.assertEqual(linked.read_bytes(), b"payload\n")
+
+        proc = self.install(chain_tar("chain41.tar", COMMIT_B, IMAGE_B, 41))
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("symlink chain", proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+        self.assertEqual(self.current_target(), f"releases/{rid_a}")
+
+    @unittest.skipIf(IS_WINDOWS, "extracting tar links needs POSIX")
+    def test_hard_link_through_40_symlinks_is_allowed(self):
+        # The hard link itself is not a symlink, so only the 40 directory
+        # symlinks in its target count toward the limit.
+        extra = [
+            (f"d{i}", tarfile.SYMTYPE,
+             f"d{i + 1}" if i + 1 < 40 else "real", None)
+            for i in range(40)]
+        extra.append(("linked.txt", tarfile.LNKTYPE, "d0/file.txt", None))
+        path = self.tar("hardlink.tar", COMMIT_A, IMAGE_A,
+                        files={"real/file.txt": b"payload\n"}, extra=extra)
+        proc = self.install(path)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        rid = release_id(COMMIT_A, IMAGE_A)
+        linked = self.root / "releases" / rid / "linked.txt"
+        self.assertFalse(linked.is_symlink())
+        self.assertEqual(linked.read_bytes(), b"payload\n")
+
 
     def test_install_refuses_symlinked_releases_dir(self):
         outside = self.tmp / "outside"
@@ -477,6 +518,36 @@ class ActivateTest(unittest.TestCase):
         self.assertIn("different payload", proc.stderr)
         rid = release_id(COMMIT_A, IMAGE_A)
         self.assertEqual(self.current_target(), f"releases/{rid}")
+
+    @unittest.skipIf(IS_WINDOWS, "permission bits need POSIX")
+    def test_reinstall_refuses_tampered_package_directory_mode(self):
+        tar_a = self.tar("a.tar", COMMIT_A, IMAGE_A)
+        self.assertEqual(self.install(tar_a).returncode, 0)
+        rid = release_id(COMMIT_A, IMAGE_A)
+        package = self.root / "releases" / rid / "pkg"
+        # Toggle the group-execute bit of the installed directory's actual
+        # effective mode (data extraction normalizes tar directory modes),
+        # then reinstalling the identical tar must refuse.
+        package.chmod((package.stat().st_mode & 0o7777) ^ 0o010)
+        proc = self.install(tar_a)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("different payload", proc.stderr)
+        self.assertEqual(self.current_target(), f"releases/{rid}")
+
+    @unittest.skipIf(IS_WINDOWS, "permission bits need POSIX")
+    def test_reinstall_refuses_tampered_release_directory_mode(self):
+        tar_a = self.tar("a.tar", COMMIT_A, IMAGE_A)
+        self.assertEqual(self.install(tar_a).returncode, 0)
+        rid = release_id(COMMIT_A, IMAGE_A)
+        release = self.root / "releases" / rid
+        # The release directory itself is created 0o700 via staging;
+        # loosening it on disk must make the release unequal to the tar.
+        release.chmod(0o755)
+        proc = self.install(tar_a)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("different payload", proc.stderr)
+        self.assertEqual(self.current_target(), f"releases/{rid}")
+
 
     @requires_posix_symlink_replace
     def test_rollback_by_id_and_by_commit_prefix(self):

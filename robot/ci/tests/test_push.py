@@ -177,7 +177,8 @@ def test_push_other_branch_and_branch_deletion(tmp_path):
     (repo / "gone.txt").unlink()
     feature_tip = _commit(repo, "good on feature")
     _git(repo, "checkout", "-q", "main")
-    (repo / "checked.txt").write_text("BAD\n", encoding="utf-8")
+    (repo / "checked.txt").write_text("DIRTY\n", encoding="utf-8")
+    assert "checked.txt" in _git(repo, "status", "--porcelain").stdout
 
     result = _push(repo, bare, record, "feature")
     assert result.returncode == 0, result.stderr

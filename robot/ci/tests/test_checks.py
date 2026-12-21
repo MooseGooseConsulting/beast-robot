@@ -119,6 +119,13 @@ def test_xml_is_parse_only():
     assert checks.check_xml(Path("model.urdf"), '<notrobot name="x"/>') == []
     assert (
         checks.check_xml(
+            Path("decl.urdf"),
+            '<?xml version="1.0" encoding="UTF-8"?><robot/>',
+        )
+        == []
+    )
+    assert (
+        checks.check_xml(
             Path("model.urdf.xacro"),
             '<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="beast">'
             '<link name="base_link"/></robot>',

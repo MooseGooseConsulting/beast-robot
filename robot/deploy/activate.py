@@ -142,7 +142,8 @@ def link_target_parts(member):
     return [part for part in target.split("/") if part not in ("", ".")]
 
 
-def resolve_link_parts(start_parts, target_parts, symlink_map, member_name):
+def resolve_link_parts(start_parts, target_parts, symlink_map, member_name,
+                       initial_expansions=0):
     """Resolve target_parts from start_parts, expanding symlink members.
 
     Components are resolved one at a time against symlink_map (every
@@ -150,10 +151,15 @@ def resolve_link_parts(start_parts, target_parts, symlink_map, member_name):
     symlinked component pops the *resolved* prefix: 'z -> x/y/../out'
     escapes when x/y points at the destination root, even though the
     lexical path stays inside. Loops are refused.
+
+    initial_expansions is 1 when the resolution itself starts by
+    following a symlink (the member being validated), so that first
+    symlink counts toward the limit; it stays 0 for a hard link, which
+    is not a symlink and counts only the symlinks in its target path.
     """
     resolved = list(start_parts)
     pending = deque(target_parts)
-    expansions = 0
+    expansions = initial_expansions
     while pending:
         part = pending.popleft()
         if part == "..":
@@ -167,6 +173,10 @@ def resolve_link_parts(start_parts, target_parts, symlink_map, member_name):
             resolved.append(part)
             continue
         expansions += 1
+        # Linux permits at most 40 symlink resolutions in total while
+        # resolving a single pathname (step 2 of
+        # https://man7.org/linux/man-pages/man7/path_resolution.7.html),
+        # counting the symlink that started this resolution as one.
         if expansions > 40:
             fail(f"tar symlink chain is too deep or loops: {member_name!r}")
         pending.extendleft(reversed(linked_target))
@@ -220,8 +230,9 @@ def extract_tar(archive, dest):
                                      for i in range(1, len(parts)))
             for rel, target_parts in symlink_map.items():
                 resolve_link_parts(rel.split("/")[:-1], target_parts,
-                                   symlink_map, rel)
+                                   symlink_map, rel, initial_expansions=1)
             for rel, target_parts, ordinal in hardlinks:
+                # A hard link is not a symlink: initial_expansions stays 0.
                 resolved = resolve_link_parts([], target_parts, symlink_map, rel)
                 target_ordinal = files.get("/".join(resolved))
                 if target_ordinal is None or target_ordinal >= ordinal:
@@ -273,6 +284,9 @@ def trees_equal(first, second):
     stack = [(Path(first), Path(second))]
     while stack:
         dir_a, dir_b = stack.pop()
+        if (dir_a.stat().st_mode & 0o7777) \
+                != (dir_b.stat().st_mode & 0o7777):
+            return False
         with os.scandir(dir_a) as entries:
             names_a = {entry.name for entry in entries}
         with os.scandir(dir_b) as entries:
