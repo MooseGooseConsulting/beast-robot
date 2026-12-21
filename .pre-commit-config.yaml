@@ -1,0 +1,47 @@
+# Light staged checks only. Push checks are the native
+# robot/ci/pre-push.sh installed directly as .git/hooks/pre-push (see
+# README.md): the pre-commit framework consumes pre-push stdin itself
+# and dispatches only the first pushed ref.
+# Tools that ship as Python packages (ruff, shellcheck-py, actionlint-py)
+# come from the locked uv environment in pyproject.toml; nothing here
+# fixes or reformats files.
+# Install the staged hook with:
+#   uv run pre-commit install --allow-missing-config
+default_install_hook_types:
+  - pre-commit
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: detect-private-key
+      - id: check-merge-conflict
+        args: ["--assume-in-merge"]
+      # Default large-file limit; bulk data belongs in Garage (AGENTS.md rule 6).
+      - id: check-added-large-files
+      - id: check-yaml
+      - id: check-json
+      - id: check-xml
+
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff (pyflakes checks only, see [tool.ruff.lint] in pyproject.toml)
+        entry: uv run --locked ruff check
+        args: ["--force-exclude"]
+        language: system
+        types: [python]
+
+      - id: shellcheck
+        name: shellcheck
+        entry: uv run --locked shellcheck
+        args: ["-S", "warning"]
+        language: system
+        types: [shell]
+
+      - id: actionlint
+        name: actionlint
+        entry: uv run --locked actionlint
+        language: system
+        files: ^\.github/workflows/[^/]+\.ya?ml$
+        pass_filenames: false

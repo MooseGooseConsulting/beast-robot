@@ -244,9 +244,9 @@ mkdir -p "$WORK/firmware"
 FW_FILES=""
 for fw in $(printf '%s\n' "$FW_LINE" | sort -u); do
 	want="lib/firmware/$fw"
-	if printf '%s\n' "$FW_LISTING" | grep -qx "./$want"; then
+	if grep -Fxq "./$want" <<<"$FW_LISTING"; then
 		member="./$want"; out="$WORK/firmware/$(basename "$fw")"; compressed=""
-	elif printf '%s\n' "$FW_LISTING" | grep -qx "./$want.zst"; then
+	elif grep -Fxq "./$want.zst" <<<"$FW_LISTING"; then
 		member="./$want.zst"; out="$WORK/firmware/$(basename "${fw%.zst}")"; compressed=1
 	else
 		die "firmware $fw not in linux-firmware package (neither $fw nor $fw.zst)"
