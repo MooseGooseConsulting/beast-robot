@@ -18,17 +18,6 @@ repositories:
     type: git
     url: https://github.com/ldrobotSensorTeam/ldlidar_stl_ros2.git
     version: v3.0.3
-  # Area 06 (departure from apt). Build needs: CMake, libudev.
-  depthai-core:
-    type: git
-    url: https://github.com/luxonis/depthai-core.git
-    version: v3.13.0
-  # Area 06 (departure from apt). Requires depthai-core >= 3.12.0.
-  # Build needs: OpenCV, Boost.
-  depthai-ros:
-    type: git
-    url: https://github.com/luxonis/depthai-ros.git
-    version: 3.5.0
   # Area 09. No releases; pinned to a commit on main.
   m-explore-ros2:
     type: git

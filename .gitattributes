@@ -1,0 +1,2 @@
+# Scripts checked out on Windows must also run in Linux containers.
+* text=auto eol=lf
