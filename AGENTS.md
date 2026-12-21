@@ -12,7 +12,7 @@ Each area doc (`docs/areas/NN-*.md`) records what its area allows and what it ha
 
 ## 3. Stock first; every departure has a reason
 
-Stock is the newest of: a Lyrical package, the device maker's own driver, firmware or SDK, or an established single-purpose open-source package. A departure is any setting, pin, patch, source build, extra node or layer that differs from stock. Its reason sits next to it and is one of:
+Stock is the reference each area is compared against, recorded once in its area doc's Stock section; how it is chosen is in `docs/areas/areas.md` ("Setting up an area"). A departure is any setting, patch, source build, extra node or layer that differs from stock. Its reason sits next to it and is one of:
 
 - **Vendor source:** a line in the vendor's code, linked.
 - **Hardware fact:** with its source. A measurement taken on this robot counts; its record is the source.
@@ -20,7 +20,9 @@ Stock is the newest of: a Lyrical package, the device maker's own driver, firmwa
 - **Wiring:** the stack does not start or connect without it (a device path, a topic remap, a frame name).
 - **Capability:** the owner's recorded decision that the robot does something (for example "maps in 3D"). A capability decision allows a package or a feature; it never justifies a number.
 
-Any other reason ("best practice", "to be safe", "chosen without a test") does not count, and the thing goes back to stock.
+Any other reason ("best practice", "to be safe", "chosen without a test") does not count, and the departure is removed.
+
+Versions are separate from departures. The version installed or pinned is the one the area doc's Allowed section names. A version moves, up or down, only by a recorded decision that names a fix or feature this robot uses, from the release notes. Stock being newer is not a reason to move.
 
 ## 4. Our own numbers
 
@@ -30,7 +32,7 @@ Every limit, timeout, rate or threshold in our own code needs a reason from rule
 
 One file, the robot manifest, lists everything allowed on the robot. Each entry links to the area doc that holds its reason.
 
-- **Baseline:** the JetPack image as flashed (its package list).
+- **Baseline:** the JetPack image area 1 allows (its package list).
 - **Software:** what the release and the host setup install on top.
 - **Data locations:** each with a label, what writes it, why it is kept, for how long, and whether it is backed up (recordings, maps, calibration, logs).
 - **OS state:** each item named (SSH host keys, Wi-Fi and Tailscale state).
@@ -57,7 +59,7 @@ In anything that runs together, one node publishes `odom → base_footprint` and
 
 ## 9. When unsure, stop and ask
 
-When a rule, a decision or a fact is unclear, say so in the PR or ask the owner. Fill a gap only with what an area doc, a vendor source or a measurement supports, never with a guess, a new layer, or something carried over from old code or another robot.
+When a rule, a decision or a fact is unclear, say so in the PR or ask the owner. Fill a gap only with what an area doc, a vendor source or a measurement supports, never with a guess, a new layer, or something copied from another codebase or another robot.
 
 ## 10. Tests
 
