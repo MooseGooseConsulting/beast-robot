@@ -1,0 +1,36 @@
+# beast-robot: third-party source the build fetches (vcstool format).
+# Build rules 4 and 6 (docs/build/build.md). Each entry's reasons live in its
+# area doc; the comment names that doc and what the build needs.
+
+repositories:
+  # Area 05. Build needs: CMake.
+  Livox-SDK2:
+    type: git
+    url: https://github.com/Livox-SDK/Livox-SDK2.git
+    version: v1.3.1
+  # Area 05. Build needs: Livox-SDK2, PCL. The tag has no package.xml.
+  livox_ros_driver2:
+    type: git
+    url: https://github.com/Livox-SDK/livox_ros_driver2.git
+    version: 1.2.6
+  # Area 05.
+  ldlidar_stl_ros2:
+    type: git
+    url: https://github.com/ldrobotSensorTeam/ldlidar_stl_ros2.git
+    version: v3.0.3
+  # Area 06 (departure from apt). Build needs: CMake, libudev.
+  depthai-core:
+    type: git
+    url: https://github.com/luxonis/depthai-core.git
+    version: v3.13.0
+  # Area 06 (departure from apt). Requires depthai-core >= 3.12.0.
+  # Build needs: OpenCV, Boost.
+  depthai-ros:
+    type: git
+    url: https://github.com/luxonis/depthai-ros.git
+    version: 3.5.0
+  # Area 09. No releases; pinned to a commit on main.
+  m-explore-ros2:
+    type: git
+    url: https://github.com/robo-friends/m-explore-ros2.git
+    version: 326cf8a0b487c34246bb8f3326afbcd69576dc60

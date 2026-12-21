@@ -1,0 +1,64 @@
+# beast-robot: apt packages installed on the robot, from NVIDIA's Isaac ROS
+# repo (Lyrical, noble, arm64). Grouped by area; each group's reasons live in
+# its area doc. The trailing comment is the version NVIDIA ships. Packages
+# that ros-lyrical-ros-base already pulls in are not listed again.
+
+# 01 OS and host: JetPack image, no apt line.
+
+# 02 ROS install
+ros-lyrical-ros-base # 0.13.0
+
+# 03 Motor board
+ros-lyrical-ros2-control # 6.9.0
+ros-lyrical-ros2-controllers # 6.9.0
+ros-lyrical-diff-drive-controller # 6.9.0
+ros-lyrical-joint-state-broadcaster # 6.9.0
+ros-lyrical-imu-sensor-broadcaster # 6.9.0
+ros-lyrical-battery-state-broadcaster # 6.9.0
+
+# 04 Command path
+ros-lyrical-twist-mux # 4.5.1
+ros-lyrical-nav2-collision-monitor # 1.5.2
+ros-lyrical-teleop-twist-joy # 2.6.5
+ros-lyrical-teleop-twist-keyboard # 2.4.1
+
+# 05 Lidars (drivers: sources.repos)
+ros-lyrical-pointcloud-to-laserscan # 2.1.1
+ros-lyrical-laser-filters # 2.3.2
+
+# 06 Cameras (DepthAI: sources.repos)
+ros-lyrical-usb-cam # 0.8.1
+# Run-time dependencies of the source-built depthai-ros:
+ros-lyrical-camera-calibration # 7.1.7
+ros-lyrical-image-pipeline # 7.1.7
+ros-lyrical-ffmpeg-image-transport-msgs # 1.3.0
+ros-lyrical-rviz2 # 15.2.6
+
+# 07 Odometry and localization
+ros-lyrical-rko-lio # 0.4.2
+ros-lyrical-robot-localization # 3.10.0
+ros-lyrical-nav2-amcl # 1.5.2
+
+# 08 Mapping
+ros-lyrical-slam-toolbox # 2.10.0
+ros-lyrical-rtabmap-ros # 0.23.13
+
+# 09 Navigation (explore_lite: sources.repos)
+ros-lyrical-nav2-bringup # 1.5.2
+
+# 10 Robot model
+ros-lyrical-xacro # 2.1.1
+
+# 12 Screen, sounds, lights
+ros-lyrical-sound-play # 0.4.1
+
+# 13 Recording, metrics, backup
+ros-lyrical-diagnostic-aggregator # 4.4.7
+ros-lyrical-diagnostic-updater # 4.4.7
+
+# 14 Remote operation
+ros-lyrical-foxglove-bridge # 3.6.0
+ros-lyrical-rosbridge-server # 4.2.1
+
+# 15 Operator CLI
+ros-lyrical-ros2cli # 0.40.9
