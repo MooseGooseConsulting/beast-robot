@@ -6,7 +6,7 @@ The robot description, `robot_state_publisher`, and camera descriptions.
 
 - `ros-lyrical-robot-state-publisher` 3.5.6-1noble.20261118.030338, apt (`robot/apt-packages.txt`). [ros/robot_state_publisher](https://github.com/ros/robot_state_publisher)
 - `ros-lyrical-xacro` 2.1.1-3noble.20261117.202529, apt (`robot/apt-packages.txt`). [ros/xacro](https://github.com/ros/xacro)
-- `depthai_descriptions`, part of `depthai-ros` in area 06 (`robot/sources.repos`). [depthai-ros](https://github.com/luxonis/depthai-ros)
+- `ros-lyrical-depthai-descriptions` 3.4.0-1noble.20261118.031452, apt (`robot/apt-packages.txt`). [luxonis/depthai-ros](https://github.com/luxonis/depthai-ros)
 
 ## Allowed
 

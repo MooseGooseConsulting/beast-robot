@@ -16,9 +16,9 @@ None yet.
 
 ## Departures from stock
 
-None yet.
+- **`iwlwifi` driver for the Intel AX210, built once for kernel `6.8.12-1021-tegra` (decided 2026-12-21).** Vendor fact: NVIDIA's 39.2.1 kernel ships with `CONFIG_IWLWIFI` unset. The driver already built on the robot (`iwlwifi.ko`, `iwlmvm.ko`, and the AX210 firmware unpacked) is kept in Garage `hangar-library` under `06-Jetson-Orin/iwlwifi-6.8.12-1021-tegra/`. Rebuild only when the kernel changes.
 
 ## Open
 
-- [ ] Wi-Fi driver for the Intel AX210: NVIDIA's kernel ships without `iwlwifi`. Build it on the robot, or off the robot and ship it.
+- [x] Wi-Fi driver for the Intel AX210: built once, kept in Garage (see Departures).
 - [ ] Host setup tool: Ansible ([Ubuntu noble `ansible` 9.2.0](https://packages.ubuntu.com/noble/ansible)) or another. Shared with area 16.
