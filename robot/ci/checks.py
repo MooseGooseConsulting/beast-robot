@@ -32,7 +32,9 @@ VCSTOOL_TYPES = {"git", "hg", "svn", "bzr"}
 UNPINNED_VERSIONS = {"", "HEAD", "head", "main", "master", "develop", "trunk"}
 APT_NAME = re.compile(r"[a-z0-9][a-z0-9.+-]*\Z")
 SHELL_SHEBANG = re.compile(r"^#!.*(?:^|[/\s])(?:ba)?sh(?:\s|$)")
-
+SHELL_SHEBANG_BYTES = re.compile(rb"^#!.*(?:^|[/\s])(?:ba)?sh(?:\s|$)")
+NUL_ERROR = "contains a NUL byte; not a text file"
+UTF8_ERROR = "cannot read as UTF-8"
 
 def discover_files(root):
     """Tracked files under root (``git ls-files``), relative to root, sorted."""
@@ -52,20 +54,31 @@ def is_shell_script(path, text):
     lines = text.splitlines()
     return bool(lines and SHELL_SHEBANG.match(lines[0]))
 
+def is_shell_script_bytes(path, data):
+    """Shell detection on raw bytes, for files that are not valid UTF-8."""
+    if path.suffix in SHELL_SUFFIXES:
+        return True
+    lines = data.splitlines()
+    return bool(lines and SHELL_SHEBANG_BYTES.match(lines[0]))
+
 
 def read_text(path):
     return path.read_text(encoding="utf-8", errors="strict")
 
 
 def check_python_syntax(rel, text):
+    if "\0" in text:
+        return [f"{rel}: Python syntax: {NUL_ERROR}"]
     try:
         compile(text, str(rel), "exec")
-    except SyntaxError as error:
+    except (SyntaxError, ValueError) as error:
         return [f"{rel}: Python syntax: {error}"]
     return []
 
 
 def check_json(rel, text):
+    if "\0" in text:
+        return [f"{rel}: JSON: {NUL_ERROR}"]
     try:
         json.loads(text)
     except json.JSONDecodeError as error:
@@ -77,9 +90,11 @@ def load_yaml_documents(rel, text):
     """Return (documents, errors)."""
     if yaml is None:
         return [], [f"{rel}: PyYAML is not available; run through robot/ci/checks.sh"]
+    if "\0" in text:
+        return [], [f"{rel}: YAML: {NUL_ERROR}"]
     try:
         return list(yaml.safe_load_all(text)), []
-    except yaml.YAMLError as error:
+    except (yaml.YAMLError, ValueError) as error:
         return [], [f"{rel}: YAML: {error}"]
 
 
@@ -90,9 +105,11 @@ def check_yaml(rel, text):
 
 def check_xml(rel, text):
     """Parse only; URDF/Xacro shape is the robot model's own tests' business."""
+    if "\0" in text:
+        return [f"{rel}: XML: {NUL_ERROR}"]
     try:
         ElementTree.fromstring(text)
-    except ElementTree.ParseError as error:
+    except (ElementTree.ParseError, ValueError) as error:
         return [f"{rel}: XML: {error}"]
     return []
 
@@ -160,11 +177,23 @@ def check_shell_scripts(root, files, errors):
     scripts = []
     for rel in files:
         try:
-            text = read_text(root / rel)
-        except (OSError, UnicodeDecodeError):
+            data = (root / rel).read_bytes()
+        except OSError:
             continue
-        if is_shell_script(rel, text):
-            scripts.append(str(rel))
+        # Detect shell scripts from raw bytes first: a non-UTF-8 shell
+        # script (or an extensionless one with a shell shebang) must fail
+        # loudly here, not be silently skipped by the UTF-8 decode below.
+        if not is_shell_script_bytes(rel, data):
+            continue
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            errors.append(f"{rel}: {UTF8_ERROR}")
+            continue
+        if "\0" in text:
+            errors.append(f"{rel}: {NUL_ERROR}")
+            continue
+        scripts.append(str(rel))
     if not scripts:
         print("== Shell scripts (shellcheck): none found")
         return
@@ -215,15 +244,29 @@ def check_files(root, files):
     for rel in files:
         path = root / rel
         try:
-            text = read_text(path)
-        except UnicodeDecodeError:
-            # Binary assets (meshes, images) are not source checks' business;
-            # a checked text format that is not UTF-8 is a real failure.
-            if rel.suffix in checked_suffixes or rel.name in build_input_names:
-                errors.append(f"{rel}: cannot read as UTF-8")
-            continue
+            data = path.read_bytes()
         except OSError as error:
             errors.append(f"{rel}: cannot read: {error}")
+            continue
+        is_text_checked = (
+            rel.suffix in checked_suffixes
+            or rel.name in build_input_names
+            or is_shell_script_bytes(rel, data)
+        )
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            # Binary assets (meshes, images) are not source checks' business;
+            # a checked text format (or shell script) that is not UTF-8 is
+            # a real failure.
+            if is_text_checked:
+                errors.append(f"{rel}: {UTF8_ERROR}")
+            continue
+        if "\0" in text:
+            # NUL is valid UTF-8 but never appears in a text source file;
+            # the format parsers below would crash or misreport on it.
+            if is_text_checked:
+                errors.append(f"{rel}: {NUL_ERROR}")
             continue
 
         for suffixes, check in content_checks:
@@ -252,7 +295,9 @@ def run_checks(root):
     check_shell_scripts(root, files, errors)
     check_actionlint(root, files, errors)
     check_pytests(root, errors)
-    return errors
+    # check_files and check_shell_scripts both report a non-UTF-8 or
+    # NUL-bearing shell script; report each distinct failure once.
+    return list(dict.fromkeys(errors))
 
 
 def main(argv=None):

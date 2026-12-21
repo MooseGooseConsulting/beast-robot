@@ -30,4 +30,4 @@ These steps apply once, when an area is first set up. Afterwards the area change
 | [13 Recording, metrics, and backup](13-recording-metrics-backup.md) | `rosbag2`; `diagnostic_aggregator`; `diagnostic_updater` | stock, not wired |
 | [14 Remote operation](14-remote-operation.md) | `foxglove_bridge`; `rosbridge_server` | stock, not wired |
 | [15 Operator CLI](15-operator-cli.md) | `ros2cli`; `ssh` | stock, not wired |
-| [16 Deploy and checks](16-deploy-and-checks.md) | None yet (gap) | stock, not wired |
+| [16 Deploy and checks](16-deploy-and-checks.md) | None (no stock package) | allowed, implemented; host setup open |

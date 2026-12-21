@@ -30,6 +30,7 @@ from pathlib import Path
 DEPLOY_DIR = Path(__file__).resolve().parents[1]
 ACTIVATE = DEPLOY_DIR / "activate.py"
 DEPLOY = DEPLOY_DIR / "deploy.sh"
+WAKE = DEPLOY_DIR / "wake.sh"
 
 COMMIT_A = "a" * 40
 COMMIT_B = "b" * 40
@@ -205,6 +206,12 @@ class ActivateTest(unittest.TestCase):
         current = self.root / "current"
         return os.readlink(current) if current.is_symlink() else None
 
+    def make_symlink(self, link, target):
+        try:
+            link.symlink_to(target, target_is_directory=True)
+        except OSError as exc:
+            self.skipTest(f"cannot create a symlink here: {exc}")
+
     def test_first_install_switches_current(self):
         # Portable: creating `current` where none exists needs no symlink
         # replacement, so this runs on Windows too.
@@ -238,19 +245,36 @@ class ActivateTest(unittest.TestCase):
                      if p.name.startswith(".staging")]
         self.assertEqual(leftovers, [])
 
-    @requires_posix_symlink_replace
-    def test_existing_release_contents_are_never_overwritten(self):
+    def test_reinstall_with_altered_payload_is_refused(self):
         first = self.tar("first.tar", COMMIT_A, IMAGE_A)
         forged = self.tar("forged.tar", COMMIT_A, IMAGE_A,
                           files={"pkg/payload.txt": b"forged\n"})
         self.assertEqual(self.install(first).returncode, 0)
-        # Same manifest, different payload: reinstall succeeds idempotently
-        # but the complete release on disk keeps its original contents.
-        proc = self.install(forged)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
         rid = release_id(COMMIT_A, IMAGE_A)
+        # Same manifest, different payload: never overwritten, no switch.
+        proc = self.install(forged)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("different payload", proc.stderr)
         payload = self.root / "releases" / rid / "pkg" / "payload.txt"
         self.assertEqual(payload.read_bytes(), b"payload\n")
+        self.assertEqual(self.current_target(), f"releases/{rid}")
+
+    @requires_posix_symlink_replace
+    def test_identical_reinstall_is_allowed_but_tampered_release_is_not(self):
+        tar_a = self.tar("a.tar", COMMIT_A, IMAGE_A)
+        self.assertEqual(self.install(tar_a).returncode, 0)
+        rid = release_id(COMMIT_A, IMAGE_A)
+        proc = self.install(tar_a)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.strip(), rid)
+        self.assertEqual(self.current_target(), f"releases/{rid}")
+        # A release tampered with on disk no longer matches the tar.
+        payload = self.root / "releases" / rid / "pkg" / "payload.txt"
+        payload.write_bytes(b"tampered\n")
+        proc = self.install(tar_a)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("different payload", proc.stderr)
+        self.assertEqual(payload.read_bytes(), b"tampered\n")
 
     def test_empty_harness_is_never_activated(self):
         tar = self.tar("empty.tar", COMMIT_A, IMAGE_A, packages=())
@@ -309,7 +333,10 @@ class ActivateTest(unittest.TestCase):
             "absolute path": [("/evil.txt", tarfile.REGTYPE, "", b"evil\n")],
             "escaping symlink": [("link", tarfile.SYMTYPE, "../outside",
                                  None)],
-            "device node": [("dev", tarfile.CHRTYPE, "", None)],
+            "backslash path": [("pkg\\evil.txt", tarfile.REGTYPE, "",
+                                b"evil\n")],
+            "backslash link target": [("link", tarfile.SYMTYPE,
+                                       "pkg\\payload.txt", None)],
         }
         for label, extra in cases.items():
             with self.subTest(label=label):
@@ -320,6 +347,136 @@ class ActivateTest(unittest.TestCase):
                 self.assertNotEqual(proc.returncode, 0, label)
                 self.assertIsNone(self.current_target())
                 self.assertFalse((self.tmp / "evil.txt").exists())
+
+    def test_chained_symlink_escape_and_loop_are_rejected(self):
+        cases = {
+            # x/y resolves to the destination root, so the '..' after it
+            # in z's target escapes even though 'x/y/../outside' is
+            # lexically inside.
+            "chained escape": (
+                [("x/y", tarfile.SYMTYPE, "..", None),
+                 ("z", tarfile.SYMTYPE, "x/y/../outside", None)],
+                "escapes"),
+            "symlink loop": (
+                [("a", tarfile.SYMTYPE, "b", None),
+                 ("b", tarfile.SYMTYPE, "a", None)],
+                "symlink chain"),
+        }
+        for label, (extra, message) in cases.items():
+            with self.subTest(label=label):
+                path = self.tmp / "chain.tar"
+                write_tar(path, manifest_for(COMMIT_A, IMAGE_A, ["pkg_one"]),
+                          extra=extra)
+                proc = self.install(path)
+                self.assertNotEqual(proc.returncode, 0, label)
+                self.assertIn(message, proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+                self.assertIsNone(self.current_target())
+                self.assertFalse((self.tmp / "outside").exists())
+
+    @unittest.skipIf(IS_WINDOWS, "extracting tar symlinks needs POSIX")
+    def test_symlink_chain_inside_release_is_allowed(self):
+        path = self.tar(
+            "chain.tar", COMMIT_A, IMAGE_A,
+            files={"real/file.txt": b"payload\n"},
+            extra=[("a", tarfile.SYMTYPE, "real", None),
+                   ("b", tarfile.SYMTYPE, "a/file.txt", None)])
+        proc = self.install(path)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        rid = release_id(COMMIT_A, IMAGE_A)
+        linked = self.root / "releases" / rid / "b"
+        self.assertEqual(linked.read_bytes(), b"payload\n")
+
+    def test_install_refuses_symlinked_releases_dir(self):
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        self.root.mkdir(parents=True)
+        self.make_symlink(self.root / "releases", outside)
+        proc = self.install(self.tar("a.tar", COMMIT_A, IMAGE_A))
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("symlink", proc.stderr)
+        self.assertEqual(list(outside.iterdir()), [])
+        self.assertIsNone(self.current_target())
+
+    def test_rollback_refuses_symlinked_releases_dir(self):
+        rid = release_id(COMMIT_A, IMAGE_A)
+        outside = self.tmp / "outside-releases"
+        release = outside / rid
+        release.mkdir(parents=True)
+        (release / "beast-manifest.json").write_text(
+            json.dumps(manifest_for(COMMIT_A, IMAGE_A, ["pkg_one"])))
+        self.root.mkdir(parents=True)
+        self.make_symlink(self.root / "releases", outside)
+        proc = self.run_act("rollback", "--release", rid,
+                            "--root", str(self.root))
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("symlink", proc.stderr)
+        self.assertIsNone(self.current_target())
+
+    def test_rollback_empty_ref_is_refused(self):
+        proc = self.run_act("rollback", "--release", "",
+                            "--root", str(self.root))
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("invalid release reference", proc.stderr)
+        self.assertIsNone(self.current_target())
+
+    def test_malformed_tar_is_a_clean_error_not_a_traceback(self):
+        good = self.tar("good.tar", COMMIT_A, IMAGE_A)
+        with tarfile.open(good, "r:") as tf:
+            members = tf.getmembers()
+        self.assertGreater(len(members), 1)
+        raw = bytearray(good.read_bytes())
+        # Corrupt a real second member's header so its checksum fails.
+        raw[members[1].offset] = ord("X")
+        corrupt = self.tmp / "corrupt.tar"
+        corrupt.write_bytes(raw)
+        garbage = self.tmp / "garbage.tar"
+        garbage.write_bytes(b"not a tar archive" * 4)
+        for path in (corrupt, garbage):
+            for args in (("validate", "--archive", str(path)),
+                         ("install", "--archive", str(path),
+                          "--root", str(self.root))):
+                with self.subTest(archive=path.name, command=args[0]):
+                    proc = self.run_act(*args)
+                    self.assertNotEqual(proc.returncode, 0)
+                    self.assertIn("cannot read tar", proc.stderr)
+                    self.assertNotIn("Traceback", proc.stderr)
+        self.assertIsNone(self.current_target())
+
+    def test_truncated_tar_member_is_a_clean_error_not_a_traceback(self):
+        good = self.tar("good.tar", COMMIT_A, IMAGE_A)
+        with tarfile.open(good, "r:") as tf:
+            second = tf.getmembers()[1]
+        truncated = self.tmp / "truncated.tar"
+        truncated.write_bytes(
+            good.read_bytes()[:second.offset_data + second.size // 2])
+        for args in (("validate", "--archive", str(truncated)),
+                     ("install", "--archive", str(truncated),
+                      "--root", str(self.root))):
+            with self.subTest(command=args[0]):
+                proc = self.run_act(*args)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn("cannot read tar", proc.stderr)
+                self.assertNotIn("Traceback", proc.stderr)
+        self.assertIsNone(self.current_target())
+
+    @unittest.skipIf(IS_WINDOWS, "permission bits need POSIX")
+    def test_reinstall_refuses_executable_mode_change(self):
+        def exec_tar(name, mode):
+            path = self.tmp / name
+            with tarfile.open(path, "w") as tf:
+                add_bytes(tf, "beast-manifest.json", json.dumps(
+                    manifest_for(COMMIT_A, IMAGE_A, ["pkg_one"])).encode())
+                add_bytes(tf, "pkg/run.sh", b"#!/bin/sh\n", mode=mode)
+            return path
+
+        self.assertEqual(self.install(exec_tar("exec.tar", 0o755))
+                         .returncode, 0)
+        proc = self.install(exec_tar("plain.tar", 0o644))
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("different payload", proc.stderr)
+        rid = release_id(COMMIT_A, IMAGE_A)
+        self.assertEqual(self.current_target(), f"releases/{rid}")
 
     @requires_posix_symlink_replace
     def test_rollback_by_id_and_by_commit_prefix(self):
@@ -454,6 +611,7 @@ class DeployTest(unittest.TestCase):
         # deploy.sh is executed by bash, so its copy must be LF even when
         # this checkout has CRLF; activate.py is run by python3 either way.
         (robot / "deploy" / "deploy.sh").write_bytes(lf_bytes(DEPLOY.read_bytes()))
+        (robot / "deploy" / "wake.sh").write_bytes(lf_bytes(WAKE.read_bytes()))
         (robot / "builder" / "Dockerfile").write_bytes(b"FROM scratch\n")
         write_script(robot / "ci" / "build.sh", STUB_BUILD)
         (robot / "stub.txt").write_bytes(b"one\n")
@@ -678,6 +836,17 @@ class DeployTest(unittest.TestCase):
         self.assertIn("image helper", proc.stderr)
         self.assertIn("wake-eof", self.calls())
         self.assertFalse(output.exists())
+
+    def test_empty_rollback_and_install_tar_are_rejected_before_build(self):
+        for args in (("--target", "robot.test", "--rollback", ""),
+                     ("--target", "robot.test", "--install-tar", ""),
+                     ("--target", "robot.test", "--rollback", "abc123",
+                      "--install-tar", "whatever.tar")):
+            with self.subTest(option=args[2]):
+                proc = self.run_deploy(*args)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertEqual(self.calls(), "")
+                self.assertIsNone(self.current_target())
 
     def test_install_tar_deploy_and_empty_harness_refused(self):
         good = self.tmp / "prebuilt.tar"

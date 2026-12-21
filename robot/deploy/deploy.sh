@@ -10,7 +10,7 @@
 # runs Docker; with BEAST_BUILDER_SSH_HOST set it runs on that builder host:
 # one persistent SSH pipe to `$HOME/bin/beast-builder wake` (prints READY,
 # EOF stops it) stays open while the image helper and `docker run` execute
-# over separate SSH connections that source ~/beast-builder/env.sh. The
+# over separate SSH connections that first `. ~/beast-builder/env.sh`. The
 # builder's details stay on the builder. Locally the same committed tar is
 # also the `docker build` context, fed on stdin so no host path (working
 # tree, MSYS temp dir) reaches Docker from Git Bash. Either way the tar is
@@ -50,9 +50,8 @@ WORK_DIR=""
 TMP_OUTPUT=""
 INCOMING_DIR=""
 WAKE_OPEN=0
-WAKE_PID=""
-WAKE_READ_FD=""
-WAKE_WRITE_FD=""
+ROLLBACK_SET=0
+INSTALL_TAR_SET=0
 
 log() { printf '%s\n' "$*" >&2; }
 die() { printf 'deploy.sh: error: %s\n' "$*" >&2; exit 1; }
@@ -99,8 +98,8 @@ while [[ $# -gt 0 ]]; do
     case $1 in
         --build-only) BUILD_ONLY=1 ;;
         --target) [[ $# -ge 2 ]] || { usage; exit 2; }; TARGET=$2; shift ;;
-        --rollback) [[ $# -ge 2 ]] || { usage; exit 2; }; ROLLBACK_REF=$2; shift ;;
-        --install-tar) [[ $# -ge 2 ]] || { usage; exit 2; }; INSTALL_TAR=$2; shift ;;
+        --rollback) [[ $# -ge 2 ]] || { usage; exit 2; }; ROLLBACK_REF=$2; ROLLBACK_SET=1; shift ;;
+        --install-tar) [[ $# -ge 2 ]] || { usage; exit 2; }; INSTALL_TAR=$2; INSTALL_TAR_SET=1; shift ;;
         --output) [[ $# -ge 2 ]] || { usage; exit 2; }; OUTPUT=$2; shift ;;
         --local-image-tag) [[ $# -ge 2 ]] || { usage; exit 2; }; LOCAL_IMAGE_TAG=$2; shift ;;
         --builder-image) [[ $# -ge 2 ]] || { usage; exit 2; }; BUILDER_IMAGE=$2; shift ;;
@@ -109,6 +108,11 @@ while [[ $# -gt 0 ]]; do
     esac
     shift
 done
+
+[[ $ROLLBACK_SET -eq 0 || -n $ROLLBACK_REF ]] \
+    || die "--rollback requires a non-empty release (empty value supplied)"
+[[ $INSTALL_TAR_SET -eq 0 || -n $INSTALL_TAR ]] \
+    || die "--install-tar requires a non-empty file path (empty value supplied)"
 
 [[ $LOCAL_IMAGE_TAG =~ ^[A-Za-z0-9][A-Za-z0-9_.\-]*(:[A-Za-z0-9_][A-Za-z0-9_.\-]*)?$ ]] \
     || die "invalid --local-image-tag: $LOCAL_IMAGE_TAG"
@@ -178,13 +182,13 @@ finish_build() {
 }
 
 make_robot_tar() {
-    local dest=$1 staging="$WORK_DIR/robot-tree"
+    local dest=$1 commit=$2 staging="$WORK_DIR/robot-tree"
     mkdir -p "$staging"
-    git -C "$REPO_ROOT" archive --format=tar HEAD robot \
+    git -C "$REPO_ROOT" archive --format=tar "$commit" robot \
         | tar -x -C "$staging" --strip-components=1 \
-        || die "cannot unpack robot/ from git HEAD"
+        || die "cannot unpack robot/ from captured commit $commit"
     tar -cf "$dest" -C "$staging" . || die "cannot tar robot/ contents"
-    [[ -s $dest ]] || die "robot tar from git HEAD is empty"
+    [[ -s $dest ]] || die "robot tar from captured commit $commit is empty"
 }
 
 build_local() {
@@ -204,47 +208,33 @@ build_local() {
         || die "local container build failed (see stderr above)"
 }
 
-start_wake() {
-    command -v ssh >/dev/null || die "ssh is required for a remote build"
-    coproc BEAST_WAKE {
-        ssh -T "$BUILDER_HOST" '$HOME/bin/beast-builder wake'
-    }
-    WAKE_PID=$BEAST_WAKE_PID
-    # {fd} targets must be plain names (SC1083 on the array form):
-    # save the coproc descriptors in scalars for read and close.
-    WAKE_READ_FD=${BEAST_WAKE[0]}
-    WAKE_WRITE_FD=${BEAST_WAKE[1]}
-    WAKE_OPEN=1
-    local line=""
-    if ! IFS= read -r -u "$WAKE_READ_FD" line; then
-        die "builder wake did not print READY"
-    fi
-    line=${line%$'\r'}
-    [[ $line == "READY" ]] || die "builder wake did not print READY (got: $line)"
-    log "builder awake: $BUILDER_HOST"
-}
-
-stop_wake() {
-    [[ $WAKE_OPEN -eq 1 ]] || return 0
-    local status=0
-    exec {WAKE_WRITE_FD}>&-
-    WAKE_OPEN=0
-    wait "$WAKE_PID" || status=$?
-    WAKE_PID=""
-    WAKE_WRITE_FD=""
-    WAKE_READ_FD=""
-    return "$status"
+# start_wake/stop_wake live in wake.sh beside this script: they use coproc
+# (Bash 4) and {fd} allocation (Bash 4.1), and Bash parses every function
+# definition in this file before main runs, so defining them inline would
+# make even a --rollback invocation fail to parse under stock macOS
+# Bash 3.2. Source wake.sh only when a remote build needs the wake pipe;
+# rollback and local builds never load it. The Bash 4.1 check comes first,
+# so on 3.2 a remote build refuses here instead of failing to parse
+# wake.sh, and nothing has been spawned yet to strand or await.
+load_wake_functions() {
+    [[ ${BASH_VERSINFO[0]:-0} -gt 4 || ( ${BASH_VERSINFO[0]:-0} -eq 4 && ${BASH_VERSINFO[1]:-0} -ge 1 ) ]] \
+        || die "remote builder requires Bash 4.1 or newer (builder wake coproc and dynamic fds)"
+    [[ -f $SCRIPT_DIR/wake.sh ]] \
+        || die "wake.sh not found beside deploy.sh: $SCRIPT_DIR/wake.sh"
+    # shellcheck disable=SC1091
+    . "$SCRIPT_DIR/wake.sh"
 }
 
 build_remote() {
     local robot_tar=$1 commit=$2 image_id remote_cmd build_status=0 wake_status=0
+    load_wake_functions
     start_wake
     image_id=$(ssh -T "$BUILDER_HOST" "\$HOME/bin/beast-builder image $BUILDER_IMAGE" \
         < "$robot_tar") || die "builder image helper failed (see stderr above)"
     [[ $image_id != *$'\n'* && $image_id =~ ^sha256:[0-9a-f]{64}$ ]] \
         || die "builder image helper did not emit one sha256 image id on stdout"
     BUILD_IMAGE_ID=$image_id
-    remote_cmd="source \"\$HOME/beast-builder/env.sh\" && exec docker run --rm -i --network none -e BEAST_COMMIT=$commit -e BEAST_IMAGE_ID=$image_id $image_id bash -c '$INNER_BUILD'"
+    remote_cmd=". \"\$HOME/beast-builder/env.sh\" && exec docker run --rm -i --network none -e BEAST_COMMIT=$commit -e BEAST_IMAGE_ID=$image_id $image_id bash -c '$INNER_BUILD'"
     ssh -T "$BUILDER_HOST" "$remote_cmd" < "$robot_tar" > "$TMP_OUTPUT" \
         || build_status=$?
     # Await wake on success and failure alike; a wake failure must be
@@ -263,7 +253,7 @@ run_build() {
     WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/beast-deploy.XXXXXX") \
         || die "cannot create a temporary directory"
     local robot_tar="$WORK_DIR/robot.tar"
-    make_robot_tar "$robot_tar"
+    make_robot_tar "$robot_tar" "$BUILD_COMMIT"
     TMP_OUTPUT=$(mktemp "$(dirname -- "$OUTPUT")/.install.tar.tmp.XXXXXX") \
         || die "cannot create a temporary output file"
     if [[ -n $BUILDER_HOST ]]; then

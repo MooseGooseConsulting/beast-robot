@@ -2,6 +2,7 @@
 
 import importlib.util
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -228,3 +229,185 @@ def test_binary_asset_ignored_but_bad_text_format_fails(minimal_root):
     (minimal_root / "broken.py").write_bytes(b"\xff\xfe def broken(:\n")
     errors = check_tree(minimal_root, "broken.py")
     assert any("broken.py" in e for e in errors)
+
+# --- non-UTF-8 and NUL-bearing text -----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "data"),
+    [
+        ("run.sh", b"echo \xff\n"),
+        ("run.bash", b"echo \xff\n"),
+        ("builder", b"#!/usr/bin/env bash\necho \xff\n"),
+        ("builder", b"#!/bin/sh\necho \xff\xfe\n"),
+    ],
+)
+def test_non_utf8_shell_script_fails_not_skipped(minimal_root, name, data):
+    # A shell script that cannot be read as UTF-8 must fail in both the
+    # content checks and shellcheck discovery, never silently skip.
+    (minimal_root / name).write_bytes(data)
+    errors = check_tree(minimal_root, name)
+    assert any(name in e and "UTF-8" in e for e in errors), errors
+
+    shell_errors = []
+    checks.check_shell_scripts(minimal_root, [Path(name)], shell_errors)
+    assert any(name in e and "UTF-8" in e for e in shell_errors), shell_errors
+
+
+def test_non_utf8_non_shell_file_still_ignored(minimal_root):
+    # Extensionless Python-shebang tooling with non-UTF-8 bytes and a
+    # binary asset are not shell scripts and stay out of these checks.
+    (minimal_root / "pytool").write_bytes(b"#!/usr/bin/env python3\n\xff\n")
+    (minimal_root / "mesh.stl").write_bytes(b"\x00\xff binary")
+    assert check_tree(minimal_root, "pytool", "mesh.stl") == []
+    shell_errors = []
+    checks.check_shell_scripts(
+        minimal_root, [Path("pytool"), Path("mesh.stl")], shell_errors
+    )
+    assert shell_errors == []
+
+
+def test_is_shell_script_bytes_detection():
+    assert checks.is_shell_script_bytes(Path("run.sh"), b"\xff\xfe")
+    assert checks.is_shell_script_bytes(
+        Path("builder"), b"#!/usr/bin/env bash\n\xff\n"
+    )
+    assert not checks.is_shell_script_bytes(
+        Path("pytool"), b"#!/usr/bin/env python3\n\xff\n"
+    )
+    assert not checks.is_shell_script_bytes(Path("notes"), b"plain \xff\n")
+
+
+def test_nul_in_checked_formats_reports_error_not_crash():
+    # NUL is valid UTF-8, so these reach the parsers; each must report a
+    # failure instead of raising (compile() raises ValueError on NUL).
+    assert checks.check_python_syntax(Path("bad.py"), "x = 1\x00\n")
+    assert checks.check_json(Path("bad.json"), '{"a": 1}\x00')
+    assert checks.check_yaml(Path("bad.yaml"), "a: 1\x00\n")
+    assert checks.check_xml(Path("bad.xml"), "<r/>\x00")
+    assert checks.check_repos(Path("sources.repos"), "repositories:\x00 {}\n")
+
+
+def test_nul_in_checked_files_fails(minimal_root):
+    (minimal_root / "bad.py").write_bytes(b"x = 1\x00\n")
+    (minimal_root / "bad.json").write_bytes(b"{}\x00")
+    (minimal_root / "bad.yaml").write_bytes(b"a: 1\x00\n")
+    (minimal_root / "bad.xml").write_bytes(b"<r/>\x00")
+    errors = check_tree(
+        minimal_root, "bad.py", "bad.json", "bad.yaml", "bad.xml"
+    )
+    for name in ("bad.py", "bad.json", "bad.yaml", "bad.xml"):
+        assert any(name in e and "NUL" in e for e in errors), errors
+
+
+def test_nul_in_build_inputs_and_shell_script_fail(minimal_root):
+    (minimal_root / "robot" / "apt-packages.txt").write_bytes(b"pkg\x00\n")
+    errors = check_tree(minimal_root, "robot/apt-packages.txt")
+    assert any("apt-packages.txt" in e and "NUL" in e for e in errors), errors
+
+    (minimal_root / "robot" / "apt-packages.txt").write_text(
+        "ros-lyrical-ros-base\n", encoding="utf-8"
+    )
+    (minimal_root / "robot" / "sources.repos").write_bytes(
+        b"repositories:\x00 {}\n"
+    )
+    errors = check_tree(minimal_root, "robot/sources.repos")
+    assert any("sources.repos" in e and "NUL" in e for e in errors), errors
+
+    (minimal_root / "run.sh").write_bytes(b"echo \x00\n")
+    errors = check_tree(minimal_root, "run.sh")
+    assert any("run.sh" in e and "NUL" in e for e in errors), errors
+    shell_errors = []
+    checks.check_shell_scripts(minimal_root, [Path("run.sh")], shell_errors)
+    assert any("run.sh" in e and "NUL" in e for e in shell_errors), shell_errors
+
+
+def test_nul_plausible_binary_asset_ignored(minimal_root):
+    # Valid UTF-8 including a NUL, in an unchecked asset format: ignored.
+    (minimal_root / "mesh.stl").write_bytes(b"a\x00b\n")
+    assert check_tree(minimal_root, "mesh.stl") == []
+
+
+# --- manifest.py: vendor roots and trailing-newline ids ---------------------
+
+MANIFEST_PATH = Path(__file__).resolve().parents[1] / "manifest.py"
+_manifest_spec = importlib.util.spec_from_file_location(
+    "beast_manifest", MANIFEST_PATH
+)
+manifest = importlib.util.module_from_spec(_manifest_spec)
+_manifest_spec.loader.exec_module(manifest)
+
+
+def _init_commit(root):
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "f.txt").write_text("content\n", encoding="utf-8")
+    git(root, "init", "--quiet")
+    git(root, "config", "user.email", "manifest-test@example.invalid")
+    git(root, "config", "user.name", "Manifest Test")
+    git(root, "config", "commit.gpgsign", "false")
+    git(root, "add", "f.txt")
+    git(root, "commit", "-q", "-m", "initial")
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=root, check=True, capture_output=True, text=True,
+    ).stdout.strip()
+
+
+def test_manifest_vendor_plain_subdir_of_enclosing_repo_fails(tmp_path):
+    # src/vendor/plain has no git repo of its own, but sits inside the
+    # robot checkout: rev-parse would resolve the enclosing repo's HEAD.
+    # That mismatch must fail, not record the enclosing commit.
+    robot_root = tmp_path / "robot"
+    _init_commit(robot_root)
+    vendor = robot_root / "src" / "vendor" / "plain"
+    vendor.mkdir(parents=True)
+    (vendor / "vendored.txt").write_text("vendored\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        manifest.vendor_sources(robot_root)
+
+
+def test_manifest_vendor_real_checkout_passes(tmp_path):
+    robot_root = tmp_path / "robot"
+    robot_root.mkdir()
+    tip = _init_commit(robot_root / "src" / "vendor" / "real")
+    assert manifest.vendor_sources(robot_root) == [
+        {"name": "real", "commit": tip, "patches": []}
+    ]
+
+
+@pytest.mark.parametrize(
+    ("commit", "commit_valid", "image", "image_valid"),
+    [
+        ("a" * 40, True, "sha256:" + "b" * 64, True),
+        ("a" * 40 + "\n", False, "sha256:" + "b" * 64, True),
+        ("a" * 40, True, "sha256:" + "b" * 64 + "\n", False),
+        ("a" * 39, False, "sha256:" + "b" * 64, True),
+        ("g" * 40, False, "sha256:" + "b" * 64, True),
+        ("a" * 40, True, "sha256:" + "b" * 63, False),
+    ],
+)
+def test_manifest_ids_reject_trailing_newline(
+    tmp_path, commit, commit_valid, image, image_valid
+):
+    assert bool(manifest.COMMIT_RE.match(commit)) is commit_valid
+    assert bool(manifest.IMAGE_RE.match(image)) is image_valid
+    if commit_valid and image_valid:
+        return
+    packages = tmp_path / "packages.txt"
+    packages.write_text("pkg\n", encoding="utf-8")
+    apt = tmp_path / "apt-packages.txt"
+    apt.write_text("pkg\n", encoding="utf-8")
+    result = subprocess.run(
+        [
+            sys.executable, str(MANIFEST_PATH),
+            "--commit", commit,
+            "--image", image,
+            "--packages-file", str(packages),
+            "--apt-packages", str(apt),
+            "--robot-root", str(tmp_path),
+            "--output", str(tmp_path / "beast-manifest.json"),
+        ],
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    assert result.returncode != 0
+    assert not (tmp_path / "beast-manifest.json").exists()

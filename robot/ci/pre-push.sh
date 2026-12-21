@@ -45,7 +45,12 @@ for sha in "${shas[@]}"; do
     tmp=$(mktemp -d)
     git -C "$repo" worktree add --detach --quiet "$tmp/wt" "$sha" </dev/null
     # Shared hooks also run on branches that predate the build tools.
-    if [[ ! -e $repo/robot/ci/checks.sh && ! -e $tmp/wt/robot/ci/checks.sh ]]; then
+    # Only the pushed tree decides whether there is a checks.sh to run:
+    # the current checkout may already have the tools installed
+    # (an enabled checkout) while the pushed commit predates them, and
+    # then there is nothing to run in the pushed tree. (Branch deletions
+    # never reach here: an all-zero local sha adds no sha above.)
+    if [[ ! -e $tmp/wt/robot/ci/checks.sh ]]; then
         cleanup
         continue
     fi

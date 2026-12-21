@@ -19,9 +19,11 @@ install and rollback print the release id they switched to.
 """
 
 import argparse
+from collections import deque
 import json
 import os
 import re
+import struct
 import shutil
 import sys
 import tarfile
@@ -75,10 +77,12 @@ def validate_manifest(data, expected_commit=None, expected_image=None,
 
 def normalized_name(member):
     name = member.name
-    if name.startswith(("/", "\\")) or re.match(r"\A[A-Za-z]:", name):
+    if "\\" in name:
+        fail(f"tar member has a backslash in its path: {name!r}")
+    if name.startswith("/") or re.match(r"\A[A-Za-z]:", name):
         fail(f"tar member has an absolute path: {name!r}")
     parts = []
-    for part in name.replace("\\", "/").split("/"):
+    for part in name.split("/"):
         if part in ("", "."):
             continue
         if part == "..":
@@ -88,55 +92,85 @@ def normalized_name(member):
 
 
 def load_tar_manifest(archive, expected_commit, expected_image, allow_empty):
+    manifest = None
     try:
-        tar = tarfile.open(archive, "r:")
-    except (tarfile.TarError, OSError) as exc:
+        with tarfile.open(archive, "r:") as tar:
+            members = tar.getmembers()
+            # getmembers() silently stops at a damaged header, so a plain
+            # tar is only complete when two zero blocks follow it.
+            tar.fileobj.seek(tar.offset)
+            if tar.fileobj.read(1024) != b"\x00" * 1024:
+                fail(f"cannot read tar {archive}: truncated or damaged "
+                     "end-of-archive")
+            for member in members:
+                rel = normalized_name(member)
+                if not (member.isfile() or member.isdir()
+                        or member.issym() or member.islnk()):
+                    fail(f"tar member is not a file, directory or link: {member.name!r}")
+                if rel == MANIFEST_NAME:
+                    if manifest is not None:
+                        fail("tar contains beast-manifest.json more than once")
+                    if not member.isfile():
+                        fail("beast-manifest.json is not a regular file")
+                    handle = tar.extractfile(member)
+                    if handle is None:
+                        fail("cannot read beast-manifest.json from tar")
+                    try:
+                        manifest = json.loads(handle.read().decode("utf-8"))
+                    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                        fail(f"beast-manifest.json is not valid JSON: {exc}")
+            if manifest is None:
+                fail("tar has no beast-manifest.json at its root")
+    except ActivateError:
+        raise
+    except (tarfile.TarError, OSError, EOFError, ValueError,
+            struct.error) as exc:
         fail(f"cannot read tar {archive}: {exc}")
-    with tar:
-        manifest = None
-        for member in tar.getmembers():
-            rel = normalized_name(member)
-            if not (member.isfile() or member.isdir()
-                    or member.issym() or member.islnk()):
-                fail(f"tar member is not a file, directory or link: {member.name!r}")
-            if rel == MANIFEST_NAME:
-                if manifest is not None:
-                    fail("tar contains beast-manifest.json more than once")
-                if not member.isfile():
-                    fail("beast-manifest.json is not a regular file")
-                handle = tar.extractfile(member)
-                if handle is None:
-                    fail("cannot read beast-manifest.json from tar")
-                try:
-                    manifest = json.loads(handle.read().decode("utf-8"))
-                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                    fail(f"beast-manifest.json is not valid JSON: {exc}")
-        if manifest is None:
-            fail("tar has no beast-manifest.json at its root")
     return validate_manifest(manifest, expected_commit, expected_image, allow_empty)
 
 
-def check_link_target(member, rel):
-    """Return member's link target as a path inside the destination."""
+def link_target_parts(member):
+    """A link member's target split into components ('..' kept)."""
     linkname = member.linkname
     if not linkname:
         fail(f"tar link has an empty target: {member.name!r}")
-    target = linkname.replace("\\", "/")
+    if "\\" in linkname:
+        fail(f"tar link has a backslash in its target: {member.name!r}")
+    target = linkname
     if target.startswith("/") or re.match(r"\A[A-Za-z]:", target):
         fail(f"tar link has an absolute path: {member.name!r}")
-    # Hard-link targets are archive-root-relative; symlink targets are
-    # relative to the directory containing the link.
-    parts = [] if member.islnk() else rel.split("/")[:-1]
-    for part in target.split("/"):
-        if part in ("", "."):
-            continue
+    return [part for part in target.split("/") if part not in ("", ".")]
+
+
+def resolve_link_parts(start_parts, target_parts, symlink_map, member_name):
+    """Resolve target_parts from start_parts, expanding symlink members.
+
+    Components are resolved one at a time against symlink_map (every
+    symlink in the tar, whatever its order), so a '..' following a
+    symlinked component pops the *resolved* prefix: 'z -> x/y/../out'
+    escapes when x/y points at the destination root, even though the
+    lexical path stays inside. Loops are refused.
+    """
+    resolved = list(start_parts)
+    pending = deque(target_parts)
+    expansions = 0
+    while pending:
+        part = pending.popleft()
         if part == "..":
-            if not parts:
-                fail(f"tar link escapes its directory: {member.name!r}")
-            parts.pop()
-        else:
-            parts.append(part)
-    return "/".join(parts)
+            if not resolved:
+                fail(f"tar link escapes its directory: {member_name!r}")
+            resolved.pop()
+            continue
+        candidate = "/".join([*resolved, part])
+        linked_target = symlink_map.get(candidate)
+        if linked_target is None:
+            resolved.append(part)
+            continue
+        expansions += 1
+        if expansions > 40:
+            fail(f"tar symlink chain is too deep or loops: {member_name!r}")
+        pending.extendleft(reversed(linked_target))
+    return resolved
 
 
 def extract_tar(archive, dest):
@@ -148,8 +182,10 @@ def extract_tar(archive, dest):
             # filter alone strips absolute names and overwrites
             # duplicates, and extraction through a symlink member (or one
             # already in dest) must never happen.
-            seen, implicit_dirs, nondirs, files = set(), set(), set(), set()
-            for member in members:
+            seen, implicit_dirs, nondirs = set(), set(), set()
+            files = {}
+            symlink_map, hardlinks = {}, []
+            for ordinal, member in enumerate(members):
                 rel = normalized_name(member)
                 if not rel:
                     if member.isdir():
@@ -168,18 +204,33 @@ def extract_tar(archive, dest):
                 if rel in implicit_dirs and not member.isdir():
                     fail(f"tar member conflicts with an earlier member: {member.name!r}")
                 if member.issym() or member.islnk():
-                    target = check_link_target(member, rel)
-                    if member.islnk() and target not in files:
-                        fail(f"tar hard link target is missing: {member.name!r}")
+                    target_parts = link_target_parts(member)
+                    if member.issym():
+                        symlink_map[rel] = target_parts
+                    else:
+                        # Hard-link targets are archive-root-relative and
+                        # must name a regular file seen earlier.
+                        hardlinks.append((rel, target_parts, ordinal))
                 seen.add(rel)
                 if not member.isdir():
                     nondirs.add(rel)
                     if member.isfile() or member.islnk():
-                        files.add(rel)
+                        files[rel] = ordinal
                 implicit_dirs.update("/".join(parts[:i])
                                      for i in range(1, len(parts)))
+            for rel, target_parts in symlink_map.items():
+                resolve_link_parts(rel.split("/")[:-1], target_parts,
+                                   symlink_map, rel)
+            for rel, target_parts, ordinal in hardlinks:
+                resolved = resolve_link_parts([], target_parts, symlink_map, rel)
+                target_ordinal = files.get("/".join(resolved))
+                if target_ordinal is None or target_ordinal >= ordinal:
+                    fail(f"tar hard link target is missing: {rel!r}")
             tar.extractall(dest, members=members, filter="data")
-    except tarfile.TarError as exc:
+    except ActivateError:
+        raise
+    except (tarfile.TarError, OSError, EOFError, ValueError,
+            struct.error) as exc:
         fail(f"cannot extract tar {archive}: {exc}")
 
 
@@ -190,6 +241,61 @@ def release_root(root_arg):
     if root.is_symlink():
         fail(f"release root is a symlink, refusing: {root}")
     return root
+
+
+def checked_releases(root, create=False):
+    """<root>/releases, refusing a symlinked or non-directory path so
+    staging, installs and rollback can never land outside the root."""
+    releases = root / "releases"
+    if releases.is_symlink():
+        fail(f"releases path is a symlink, refusing: {releases}")
+    if create:
+        releases.mkdir(parents=True, exist_ok=True)
+    if releases.exists() and not releases.is_dir():
+        fail(f"releases path is not a directory: {releases}")
+    return releases
+
+
+def _same_file_bytes(first, second):
+    if first.stat().st_size != second.stat().st_size:
+        return False
+    with first.open("rb") as a, second.open("rb") as b:
+        while True:
+            chunk_a, chunk_b = a.read(65536), b.read(65536)
+            if chunk_a != chunk_b:
+                return False
+            if not chunk_a:
+                return True
+
+
+def trees_equal(first, second):
+    """Same entry names, kinds, file contents, modes and link targets."""
+    stack = [(Path(first), Path(second))]
+    while stack:
+        dir_a, dir_b = stack.pop()
+        with os.scandir(dir_a) as entries:
+            names_a = {entry.name for entry in entries}
+        with os.scandir(dir_b) as entries:
+            names_b = {entry.name for entry in entries}
+        if names_a != names_b:
+            return False
+        for name in names_a:
+            entry_a, entry_b = dir_a / name, dir_b / name
+            if entry_a.is_symlink() or entry_b.is_symlink():
+                if not (entry_a.is_symlink() and entry_b.is_symlink()
+                        and os.readlink(entry_a) == os.readlink(entry_b)):
+                    return False
+            elif entry_a.is_dir() and entry_b.is_dir():
+                stack.append((entry_a, entry_b))
+            elif entry_a.is_file() and entry_b.is_file():
+                if (entry_a.stat().st_mode & 0o7777) \
+                        != (entry_b.stat().st_mode & 0o7777):
+                    return False
+                if not _same_file_bytes(entry_a, entry_b):
+                    return False
+            else:
+                return False
+    return True
 
 
 def switch_current(root, rid):
@@ -220,8 +326,7 @@ def do_install(args):
     manifest = load_tar_manifest(args.archive, args.expected_commit,
                                   args.expected_image, allow_empty=False)
     rid = release_id(manifest)
-    releases = root / "releases"
-    releases.mkdir(parents=True, exist_ok=True)
+    releases = checked_releases(root, create=True)
     staging = Path(tempfile.mkdtemp(prefix=f".staging-{rid}-", dir=releases))
     try:
         extract_tar(args.archive, staging)
@@ -233,7 +338,10 @@ def do_install(args):
             if final.is_symlink() or not final.is_dir():
                 fail(f"release path exists and is not a directory: {final}")
             if stored_manifest(final) != manifest:
-                fail(f"release {rid} already exists with different contents; "
+                fail(f"release {rid} already exists with a different manifest; "
+                     "refusing to overwrite it")
+            if not trees_equal(staging, final):
+                fail(f"release {rid} already exists with a different payload; "
                      "refusing to overwrite it")
             shutil.rmtree(staging)
         else:
@@ -249,6 +357,8 @@ def do_install(args):
 def resolve_release(releases, ref):
     if not ref or "/" in ref or "\\" in ref or ref in (".", ".."):
         fail(f"invalid release reference: {ref!r}")
+    if releases.is_symlink():
+        fail(f"releases path is a symlink, refusing: {releases}")
     if not releases.is_dir():
         fail(f"no releases directory at {releases}")
     exact = releases / ref
@@ -269,7 +379,7 @@ def resolve_release(releases, ref):
 
 def do_rollback(args):
     root = release_root(args.root)
-    release_dir = resolve_release(root / "releases", args.release)
+    release_dir = resolve_release(checked_releases(root), args.release)
     manifest = stored_manifest(release_dir)  # an empty/invalid harness is never activated
     if release_dir.name != release_id(manifest):
         fail(f"release directory {release_dir} does not match its manifest")
@@ -279,7 +389,7 @@ def do_rollback(args):
 
 def do_list(args):
     root = release_root(args.root)
-    releases = root / "releases"
+    releases = checked_releases(root)
     if not releases.is_dir():
         return
     current = root / "current"

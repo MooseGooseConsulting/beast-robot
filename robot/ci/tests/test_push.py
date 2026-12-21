@@ -68,7 +68,7 @@ def _commit(repo, message):
     return _git(repo, "rev-parse", "HEAD").stdout.strip()
 
 
-def _make_repo(tmp_path):
+def _make_repo(tmp_path, include_checks=True):
     repo = tmp_path / "repo"
     repo.mkdir()
     _git(repo, "init", "-q", "-b", "main")
@@ -83,9 +83,10 @@ def _make_repo(tmp_path):
     pre_push = ci_dir / "pre-push.sh"
     pre_push.write_bytes(pre_push_bytes)
     _chmod_executable(pre_push)
-    checks = ci_dir / "checks.sh"
-    checks.write_bytes(STUB_CHECKS.encode("utf-8"))
-    _chmod_executable(checks)
+    if include_checks:
+        checks = ci_dir / "checks.sh"
+        checks.write_bytes(STUB_CHECKS.encode("utf-8"))
+        _chmod_executable(checks)
 
     (repo / "checked.txt").write_text("BAD\n", encoding="utf-8")
     (repo / "gone.txt").write_text("BAD\n", encoding="utf-8")
@@ -220,3 +221,44 @@ def test_push_multiple_refs_not_head(tmp_path):
     assert _git(bare, "rev-parse", "main").stdout.strip() == main_tip
     assert _git(bare, "rev-parse", "feature").stdout.strip() == feature_tip
     _assert_cleaned_up(repo, bare, expected_ref_sha=main_tip)
+
+def test_push_pre_tools_commit_from_enabled_checkout_is_noop(tmp_path):
+    # The pushed commit predates the build tools (no robot/ci/checks.sh
+    # in its tree, and its checked.txt is BAD), but the current checkout
+    # is enabled: an untracked robot/ci/checks.sh stub is present in the
+    # dirty tree. Only the pushed tree decides, so the push is a no-op --
+    # succeeds, runs no checks -- instead of trying (and failing) to run
+    # a checks.sh that does not exist in the pushed tree.
+    repo, bare, record = _make_repo(tmp_path, include_checks=False)
+    pre_tools_tip = _commit(repo, "pre-tools, BAD content")
+
+    enabled = repo / "robot" / "ci" / "checks.sh"
+    enabled.write_bytes(STUB_CHECKS.encode("utf-8"))
+    _chmod_executable(enabled)
+    (repo / "checked.txt").write_text("BAD\n", encoding="utf-8")
+
+    result = _push(repo, bare, record, "main")
+    assert result.returncode == 0, result.stderr
+    assert not record.exists()
+    _assert_cleaned_up(repo, bare, expected_ref_sha=pre_tools_tip)
+
+
+def test_push_deletion_only_dirty_bad_head_is_noop(tmp_path):
+    # Deletion-only push (all-zero local sha) with a BAD, dirty HEAD:
+    # the deletion guard must keep this a no-op rather than falling back
+    # to checking HEAD, which would fail the push.
+    repo, bare, record = _make_repo(tmp_path)
+    (repo / "checked.txt").write_text("GOOD\n", encoding="utf-8")
+    (repo / "gone.txt").unlink()
+    _commit(repo, "good")
+    # Seed the remote branch without running the hook.
+    seeded = _git(repo, "push", "-q", "--no-verify", bare, "main:feature", check=False)
+    assert seeded.returncode == 0, seeded.stderr
+
+    (repo / "checked.txt").write_text("BAD\n", encoding="utf-8")
+    result = _push(repo, bare, record, ":feature")
+    assert result.returncode == 0, result.stderr
+    assert not record.exists()
+    assert _git(bare, "rev-parse", "--verify", "-q", "refs/heads/feature", check=False) \
+        .returncode != 0
+    _assert_cleaned_up(repo, bare)

@@ -10,13 +10,16 @@ Fails loudly rather than recording a guess.
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
-IMAGE_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+# \Z (not $): $ also matches just before a trailing newline, which would
+# let an ID copied with a trailing newline slip through as valid.
+COMMIT_RE = re.compile(r"\A[0-9a-f]{40}\Z")
+IMAGE_RE = re.compile(r"\Asha256:[0-9a-f]{64}\Z")
 
 
 def die(message):
@@ -65,14 +68,33 @@ def vendor_sources(robot_root):
             if not checkout.is_dir():
                 die(f"{checkout} is not a directory; vendor source under "
                     "src/vendor/ must be a fetched git checkout")
-            result = subprocess.run(
-                ["git", "-C", str(checkout), "rev-parse", "HEAD"],
-                capture_output=True, text=True, check=False,
-            )
-            commit = result.stdout.strip()
+            try:
+                result = subprocess.run(
+                    ["git", "-C", str(checkout), "rev-parse", "HEAD",
+                     "--show-toplevel"],
+                    capture_output=True, text=True, check=False,
+                )
+            except OSError as error:
+                die(f"{checkout} cannot be checked with git: {error}")
+            # Parse by shape, not position: rev-parse output order for
+            # combined flags is not a contract to rely on.
+            stripped = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+            commits = [line for line in stripped if COMMIT_RE.match(line)]
+            others = [line for line in stripped if not COMMIT_RE.match(line)]
+            commit = commits[0] if commits else ""
+            toplevel = others[0] if others else ""
             if result.returncode != 0 or not COMMIT_RE.match(commit):
                 die(f"{checkout} is not a git checkout at a commit; vendor "
                     "source is fetched (build rule 4), not committed")
+            # A plain subdirectory of some enclosing checkout (e.g. the
+            # robot tree itself) also resolves a commit above; only a
+            # checkout whose own top level is this directory counts.
+            if os.path.normcase(str(Path(toplevel).resolve())) != os.path.normcase(
+                str(checkout.resolve())
+            ):
+                die(f"{checkout} is not the root of a git checkout "
+                    f"(git top level is {toplevel!r}); vendor source is "
+                    "fetched (build rule 4), not committed or nested")
             patches = []
             patch_dir = patches_root / checkout.name
             if patch_dir.is_dir():
