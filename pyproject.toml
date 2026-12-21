@@ -1,0 +1,26 @@
+[project]
+name = "beast-robot"
+version = "0.1.0"
+description = "Development checks for beast-robot; nothing here is deployed to the robot"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pre-commit",
+    "pytest",
+    "pyyaml",
+    "shellcheck-py",
+    "ruff",
+    "actionlint-py",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+# Light staged checks only: pyflakes errors, no style rules and no fixing.
+select = ["F"]
