@@ -1,0 +1,35 @@
+name: ARM build
+on:
+  pull_request:
+    paths:
+      - "robot/**"
+      - ".github/workflows/arm-build.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: arm-build-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    env:
+      # Empty means no builder host: deploy.sh --build-only then uses the
+      # runner's native local Docker, exactly as it does on a workstation.
+      BEAST_BUILDER_SSH_HOST: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Disk before build
+        run: df -h
+      - name: Build only (native local Docker)
+        run: bash robot/deploy/deploy.sh --build-only
+      - name: Report build output and disk
+        run: |
+          df -h
+          ls -lh ci-results/
+          du -sh ci-results/install.tar
