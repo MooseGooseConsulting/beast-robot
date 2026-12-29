@@ -4,7 +4,7 @@
 Records what actually went into the build: the source commit and builder
 image ID from the environment contract, the colcon packages built, the
 dpkg versions installed from apt-packages.txt, and any fetched vendor
-source checkouts under src/vendor/ with the patches applied to them.
+source checkouts under src/vendor/.
 Fails loudly rather than recording a guess.
 """
 
@@ -49,20 +49,20 @@ def dpkg_version(name):
 
 
 def vendor_sources(robot_root):
-    """Fetched vendor checkouts and their patches.
+    """Fetched vendor checkouts.
 
     Vendor source is fetched, never committed (build rule 4), so it lives
-    in src/vendor/<repo> as a git checkout. A patches/<repo>/ directory
-    with no matching checkout would silently never apply, so that fails.
+    in src/vendor/<repo> as a git checkout.
     """
-    patches_root = robot_root / "patches"
-    patched = set()
-    if patches_root.is_dir():
-        patched = {p.name for p in patches_root.iterdir() if p.is_dir()}
+    # Nothing applies patches yet (docs/build/build.md), so a patches/<repo>/
+    # would be left out of the build without a word. Fail instead.
+    patched = sorted(p.name for p in (robot_root / "patches").glob("*") if p.is_dir())
+    if patched:
+        die(f"patches exist for source(s) {', '.join(patched)} but the build "
+            "applies no patches yet")
 
     vendor_root = robot_root / "src" / "vendor"
     sources = []
-    seen = set()
     if vendor_root.is_dir():
         for checkout in sorted(vendor_root.iterdir(), key=lambda p: p.name):
             if not checkout.is_dir():
@@ -95,25 +95,7 @@ def vendor_sources(robot_root):
                 die(f"{checkout} is not the root of a git checkout "
                     f"(git top level is {toplevel!r}); vendor source is "
                     "fetched (build rule 4), not committed or nested")
-            patches = []
-            patch_dir = patches_root / checkout.name
-            if patch_dir.is_dir():
-                patches = [
-                    f"patches/{checkout.name}/{p.name}"
-                    for p in sorted(patch_dir.glob("*.patch"))
-                    if p.is_file()
-                ]
-            sources.append({
-                "name": checkout.name,
-                "commit": commit,
-                "patches": patches,
-            })
-            seen.add(checkout.name)
-
-    unapplied = sorted(patched - seen)
-    if unapplied:
-        die(f"patches exist for source(s) {', '.join(unapplied)} but no "
-            "matching checkout under src/vendor/; the patches would not apply")
+            sources.append({"name": checkout.name, "commit": commit})
     return sources
 
 

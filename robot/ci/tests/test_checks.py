@@ -378,7 +378,7 @@ def test_manifest_vendor_real_checkout_passes(tmp_path):
     robot_root.mkdir()
     tip = _init_commit(robot_root / "src" / "vendor" / "real")
     assert manifest.vendor_sources(robot_root) == [
-        {"name": "real", "commit": tip, "patches": []}
+        {"name": "real", "commit": tip}
     ]
 
 
