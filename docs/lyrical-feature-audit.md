@@ -2,6 +2,8 @@
 
 As of 21 December 2026. An audit of `beast-lyrical`, the previous stack, against stock, made to work out what this repo should take on. It lists candidates, not decisions: the [area docs](areas/areas.md) hold those. The files, line numbers and rules it cites are `beast-lyrical`'s, which has changed since.
 
+The baseline and the test for a reason below are the audit's own. The ones in force here are in the [build-up plan](areas/areas.md#build-up-plan): `ugv_ws` is not stock, and wiring and the owner's capability decisions count as reasons too.
+
 ## Baseline
 
 Stock, the code this robot runs with nothing of ours:
