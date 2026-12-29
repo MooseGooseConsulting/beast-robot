@@ -74,8 +74,9 @@ Only the root has a `README.md`; every other doc is named for what it describes.
 - Use the most up-to-date version that works on this robot, for every package, driver and tool.
 - Stay on an older one only for a reason written in the area doc: the newer one causes a problem here, or moving to it gives this robot nothing (JetPack, area 01).
 
-## 13. Think about where it goes
+## 13. If you need a tool, build it into the system
 
-- Before you add a file, decide where it belongs: with the code it works with, in the folder that already holds that kind of thing.
-- Nothing one-off goes in the repo: no bootstrapping scripts, scratch tools or one-time helpers. Run those outside the repo and delete them when you are done.
-- What goes in the repo is production: finished, part of the robot's tooling, built on the tooling already there, and something we keep using.
+- Before you write anything, work out where it belongs in what is already there: which existing tool should be doing this?
+- Needing a one-off script means the real tooling is missing something. Add it there, finished, so it is there the next time.
+- A throwaway script is not a way around that, inside the repo or outside it.
+- Nothing goes in the repo that isn't production.
