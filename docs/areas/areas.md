@@ -1,6 +1,6 @@
 # Areas
 
-Each area doc records what its area allows, what it removed and why, per `AGENTS.md` rules 1 and 2 and the build-up plan below.
+For now, the doc for each part of the robot (`AGENTS.md` rule 2) is its area doc here. Each one records what its area allows, what it removed and why.
 
 ## Build-up plan
 
