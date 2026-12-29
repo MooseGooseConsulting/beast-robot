@@ -16,7 +16,7 @@ This is the plan we are carrying out now: put stock code on the robot for every 
 ### Step 2. Change it one decision at a time
 
 - Go area by area and ask what this robot needs that stock does not do.
-- Each change is one decision, made by the owner: a setting, a patch, a source build, an extra node, a different version, or something removed.
+- Each change is one decision, raised as a decision point in the PR: a setting, a patch, a source build, an extra node, a different version, or something removed.
 - Each change is written in the area doc, under Departures from stock or Removed, with its reason next to it in a line or two.
 - A reason is one of:
   - **Vendor source:** a line in the vendor's code, linked.
