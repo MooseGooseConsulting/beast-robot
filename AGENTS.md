@@ -78,3 +78,5 @@ Only the root has a `README.md`; every other doc is named for what it describes.
 
 - If it goes in the repo, it is production: finished, part of the tooling, and kept.
 - One-off scripts, scratch tools and bootstrapping helpers do not go in the repo.
+- Production does not mean bigger. Rule 1 still applies: it is the smallest thing that does the job, and it is raised as a decision point in the PR.
+- If a one-off did something worth knowing, say what it did in the area doc, in a line or two.
