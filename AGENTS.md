@@ -11,11 +11,8 @@ These rules are for whoever reviews a PR as much as for whoever writes it. A rev
 - Above all, don't start writing your own solution for everything. That's a critical, critical failure.
 - You're not a unique snowflake. People have had this problem before, whatever your problem is.
 - Before you call something a problem, or write or keep code to handle it, say what the package or tool that owns it already does, with a link. If you still want our own code, give the date the problem really happened and say why the package's way isn't enough. If you can't, don't raise it and don't build it.
-- Before adding anything of our own (a node, script, package, setting, check or wrapper), look for what already does the job:
-  - something already in this repo or on the robot: use it or extend it;
-  - something upstream (the ROS package, the vendor driver, a newer release): take that.
 - Looking means reading the code. Read how the package you are working with already does the thing: its source, its parameters and its own tools. That source is not in this checkout, because packages are installed from apt; each area doc links it, so read it there, at the version we install. Its README, a search result or what you remember is not enough. For example, RTAB-Map manages its own databases: read how before writing anything that manages them.
-- We write our own only when neither does the job. That is a decision, so raise it as an explicit decision point in the PR: what we are adding, what you read (the file or link), and why it didn't fit. Do not write an ADR or any other decision file for it.
+- We write our own only when nothing that exists does the job. That is a decision, so raise it as an explicit decision point in the PR: what we are adding, what you read (the file or link), and why it didn't fit. Do not write an ADR or any other decision file for it.
 - What we do add is the smallest thing that does the job. No extra checks, fallbacks or safeguards ride along with it.
 
 ## 2. Key decisions get written down
