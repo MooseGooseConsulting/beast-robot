@@ -3,7 +3,7 @@
 # robot as an immutable release under /opt/beast-robot (area 16).
 #
 #   deploy.sh --build-only [--output ci-results/install.tar]
-#   deploy.sh --target HOST [--install-tar FILE] [--output FILE]
+#   deploy.sh --target HOST [--install-tar FILE | --output FILE]
 #   deploy.sh --target HOST --rollback RELEASE
 #
 # A build comes from git HEAD (a dirty robot/ tree is refused). Locally it
@@ -60,7 +60,7 @@ usage() {
     cat >&2 <<'EOF'
 usage:
   deploy.sh --build-only [--output FILE]
-  deploy.sh --target HOST [--install-tar FILE] [--output FILE]
+  deploy.sh --target HOST [--install-tar FILE | --output FILE]
   deploy.sh --target HOST --rollback RELEASE
 EOF
 }
