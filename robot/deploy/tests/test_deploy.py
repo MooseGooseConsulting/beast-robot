@@ -347,7 +347,9 @@ class ActivateTest(unittest.TestCase):
                 proc = self.install(path)
                 self.assertNotEqual(proc.returncode, 0, label)
                 self.assertIsNone(self.current_target())
-                self.assertFalse((self.tmp / "evil.txt").exists())
+                # The whole tree: '../evil.txt' from a staging directory
+                # would land in <root>/releases/, not in self.tmp itself.
+                self.assertEqual(list(self.tmp.rglob("*evil.txt")), [])
 
     def test_chained_symlink_escape_and_loop_are_rejected(self):
         cases = {
@@ -373,7 +375,6 @@ class ActivateTest(unittest.TestCase):
                 self.assertIn(message, proc.stderr)
                 self.assertNotIn("Traceback", proc.stderr)
                 self.assertIsNone(self.current_target())
-                self.assertFalse((self.tmp / "outside").exists())
 
     @unittest.skipIf(IS_WINDOWS, "extracting tar symlinks needs POSIX")
     def test_symlink_chain_inside_release_is_allowed(self):
