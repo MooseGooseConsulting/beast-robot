@@ -13,9 +13,12 @@ These rules are for whoever reviews a PR as much as for whoever writes it. A rev
 - We write our own only when neither does the job. That is a decision, so raise it as an explicit decision point in the PR: what we are adding, what you read (the file or link), and why it didn't fit. Do not write an ADR or any other decision file for it.
 - What we do add is the smallest thing that does the job. No extra checks, fallbacks or safeguards ride along with it.
 
-## 2. Decisions live in the area docs
+## 2. If it's written in the docs, it's decided. If it isn't, it's still open
 
-Each area doc (`docs/areas/NN-*.md`) records what its area allows and what it has removed, each with its reason (for example "no e-stop: the reason other robots have one doesn't apply here"). Read an area's doc before working in it. Re-adding something listed as removed takes a new reason, in a PR that changes the doc.
+- When we decide something, write it down right then, before moving on: what, the date and why, in a line or two. It goes in the doc for that part of the robot. If it replaces an earlier decision, replace that line.
+- Before working on a part of the robot, read its doc and follow it. If you think a decision is wrong, say so. Don't work around it.
+- Write only what was actually decided. Your own choice is not a decision: raise it as a decision point in the PR.
+- No ADRs and no decision lists. A comment says why its own line is the way it is. Anything bigger goes in the docs.
 
 ## 3. Our own numbers
 
