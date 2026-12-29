@@ -12,7 +12,7 @@ The Livox Mid-360S, the LDROBOT D500 (STL-19P), and pointcloud-to-scan conversio
 
 ## Allowed
 
-- Stock pick installed, not wired (initial stock pack, [setup step 3](areas.md#setting-up-an-area)).
+- Stock pick installed, not wired (initial stock pack, [plan step 1](areas.md#build-up-plan)).
 
 ## Removed
 

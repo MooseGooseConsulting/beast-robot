@@ -10,7 +10,7 @@ Rosbag recording, diagnostics, host metrics, and backup.
 
 ## Allowed
 
-- Stock pick installed, not wired (initial stock pack, [setup step 3](areas.md#setting-up-an-area)).
+- Stock pick installed, not wired (initial stock pack, [plan step 1](areas.md#build-up-plan)).
 
 ## Removed
 

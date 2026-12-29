@@ -1,31 +1,37 @@
 # Areas
 
-Each area doc records what its area allows, what it removed and why, per `AGENTS.md` rules 1 and 2 and the setup plan below.
+Each area doc records what its area allows, what it removed and why, per `AGENTS.md` rules 1 and 2 and the build-up plan below.
 
-## Setting up an area
+## Build-up plan
 
-These steps apply once, when an area is first set up. Afterwards the area changes only through `AGENTS.md`.
+This is the plan we are carrying out now: put stock code on the robot for every area, then change it one decision at a time and write each change down. Stock means plain, unmodified upstream code. This is a plan and not a standing rule, which is why it is here and not in `AGENTS.md`. It stops applying to an area once that area is closed, and it is deleted when every area is closed.
 
-1. **Pick stock.** Stock is the newest version, on the day the area is set up, that runs on this robot's platform: the Ubuntu 24.04 arm64 that the allowed JetPack ships. For ROS packages that is the version in NVIDIA's Isaac ROS apt repo; for code with no package, the newest release that builds on that platform. Kinds that count: a Lyrical package, the device maker's own driver, firmware or SDK, or an established single-purpose open-source package. Waveshare's ESP32 firmware is the device maker's; Waveshare's ROS code (`ugv_ws`) is not stock.
-2. **Record it once.** The Stock section names the pick, its version and a link. It is a reference and is not updated when newer releases appear.
-3. **Start Allowed.** For the areas set up on 2026-12-21, Allowed starts as the stock pick installed and not wired up (the initial stock pack), unless the area doc records a different decision.
-4. **Facts from earlier work.** Measurements and recorded problems from the earlier `beast-lyrical` repository count only when re-recorded here with their original source. No code is copied from it.
+### Step 1. Lay down stock
 
-### Stock and departures
+- **Pick.** For each area, the stock pick is the newest version, on the day of the pick, that runs on this robot's platform: the Ubuntu 24.04 arm64 that the allowed JetPack ships. For ROS packages that is the version in NVIDIA's Isaac ROS apt repo; for code with no package, the newest release that builds on that platform. "Newest" applies to this pick only.
+- **What counts as stock.** A Lyrical package, the device maker's own driver, firmware or SDK, or an established single-purpose open-source package. Waveshare's ESP32 firmware is the device maker's; Waveshare's ROS code (`ugv_ws`) is not stock.
+- **Record it once.** The area doc's Stock section names the pick, its version and a link. It is the reference the area is compared against and is not updated when newer releases appear.
+- **Install it all together.** For the areas picked on 2026-12-21, Allowed starts as the stock pick installed and not wired up (the initial stock pack), unless the area doc records a different decision.
 
-This is part of the setup plan we are carrying out now. It is not a standing rule, which is why it is here and not in `AGENTS.md`.
+### Step 2. Change it one decision at a time
 
-Stock is the reference each area is compared against, recorded once in its area doc's Stock section; how it is chosen is in the steps above. A departure is any setting, patch, source build, extra node or layer that differs from stock. Its reason sits next to it and is one of:
+- Go area by area and ask what this robot needs that stock does not do.
+- Each change is one decision, made by the owner: a setting, a patch, a source build, an extra node, a different version, or something removed.
+- Each change is written in the area doc, under Departures from stock or Removed, with its reason next to it in a line or two.
+- A reason is one of:
+  - **Vendor source:** a line in the vendor's code, linked.
+  - **Hardware fact:** with its source. A measurement taken on this robot counts; its record is the source.
+  - **Recorded problem:** seen on this robot, with where and when.
+  - **Wiring:** the stack does not start or connect without it (a device path, a topic remap, a frame name).
+  - **Capability:** the owner's recorded decision that the robot does something (for example "maps in 3D"). A capability decision allows a package or a feature; it never justifies a number.
+- Any other reason ("best practice", "to be safe", "chosen without a test") does not count, and that part stays stock.
+- Before writing anything of our own, `AGENTS.md` rule 1 applies.
+- Measurements and recorded problems from the earlier `beast-lyrical` repository count only when re-recorded here with their original source. No code is copied from it.
 
-- **Vendor source:** a line in the vendor's code, linked.
-- **Hardware fact:** with its source. A measurement taken on this robot counts; its record is the source.
-- **Recorded problem:** seen on this robot, with where and when.
-- **Wiring:** the stack does not start or connect without it (a device path, a topic remap, a frame name).
-- **Capability:** the owner's recorded decision that the robot does something (for example "maps in 3D"). A capability decision allows a package or a feature; it never justifies a number.
+### Step 3. Close the area
 
-Any other reason ("best practice", "to be safe", "chosen without a test") does not count, and the departure is removed.
-
-Versions are separate from departures. The version installed or pinned is the one the area doc's Stock section names and its Allowed section allows (for source dependencies, as pinned in `robot/sources.repos`). A version moves, up or down, only by a recorded decision that names a fix or feature this robot uses, from the release notes. Stock being newer is not a reason to move.
+- The area doc now says what is stock, what we changed and why, and what we removed and why.
+- The plan no longer applies to that area. Nobody resets it to stock. It changes only by new decisions under `AGENTS.md`.
 
 ## Areas
 
