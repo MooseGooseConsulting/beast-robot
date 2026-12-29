@@ -4,7 +4,7 @@ The Luxonis OAK-D Lite and the UVC pan-tilt camera.
 
 ## Stock
 
-- `ros-lyrical-depthai-ros-driver` 3.4.0-1noble.20261118.053638 on `ros-lyrical-depthai` 3.10.0-1noble.20261117.210631, apt (`robot/apt-packages.txt`). [luxonis/depthai-ros](https://github.com/luxonis/depthai-ros)
+- `ros-lyrical-depthai-ros-driver` 3.4.0-1noble.20261118.053638, apt (`robot/apt-packages.txt`). It pulls in `ros-lyrical-depthai` 3.10.0-1noble.20261117.210631 as a dependency, which has no line of its own. [luxonis/depthai-ros](https://github.com/luxonis/depthai-ros)
 - `ros-lyrical-usb-cam` 0.8.1-3noble.20261118.053950, apt (`robot/apt-packages.txt`). [ros-drivers/usb_cam](https://github.com/ros-drivers/usb_cam)
 
 ## Allowed
