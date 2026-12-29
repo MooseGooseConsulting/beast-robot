@@ -18,6 +18,7 @@ Run this robot on stock software wherever stock fits: for each area, the newest 
 - [Agent rules](AGENTS.md) — the rules this project works under.
 - [Areas](docs/areas/areas.md) — hardware and software decisions, their reasons and open questions.
 - [Build spec](docs/build/build.md) — how software with no apt package is to be built, what each build records, and the [remote builder contract](docs/build/build.md#remote-builder-contract) a builder host must meet.
+- [Feature audit](docs/lyrical-feature-audit.md) and [track dynamics](docs/track-dynamics.md) — references from the previous stack, `beast-lyrical`, as of 21 December 2026, kept to check the work here against.
 
 ## Development setup
 
