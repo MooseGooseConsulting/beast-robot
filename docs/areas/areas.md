@@ -1,6 +1,6 @@
 # Areas
 
-Each area doc records what its area allows, what it removed and why, per `AGENTS.md` rules 1-3.
+Each area doc records what its area allows, what it removed and why, per `AGENTS.md` rules 1 and 2 and the setup plan below.
 
 ## Setting up an area
 
@@ -10,6 +10,22 @@ These steps apply once, when an area is first set up. Afterwards the area change
 2. **Record it once.** The Stock section names the pick, its version and a link. It is a reference and is not updated when newer releases appear.
 3. **Start Allowed.** For the areas set up on 2026-12-21, Allowed starts as the stock pick installed and not wired up (the initial stock pack), unless the area doc records a different decision.
 4. **Facts from earlier work.** Measurements and recorded problems from the earlier `beast-lyrical` repository count only when re-recorded here with their original source. No code is copied from it.
+
+### Stock and departures
+
+This is part of the setup plan we are carrying out now. It is not a standing rule, which is why it is here and not in `AGENTS.md`.
+
+Stock is the reference each area is compared against, recorded once in its area doc's Stock section; how it is chosen is in the steps above. A departure is any setting, patch, source build, extra node or layer that differs from stock. Its reason sits next to it and is one of:
+
+- **Vendor source:** a line in the vendor's code, linked.
+- **Hardware fact:** with its source. A measurement taken on this robot counts; its record is the source.
+- **Recorded problem:** seen on this robot, with where and when.
+- **Wiring:** the stack does not start or connect without it (a device path, a topic remap, a frame name).
+- **Capability:** the owner's recorded decision that the robot does something (for example "maps in 3D"). A capability decision allows a package or a feature; it never justifies a number.
+
+Any other reason ("best practice", "to be safe", "chosen without a test") does not count, and the departure is removed.
+
+Versions are separate from departures. The version installed or pinned is the one the area doc's Stock section names and its Allowed section allows (for source dependencies, as pinned in `robot/sources.repos`). A version moves, up or down, only by a recorded decision that names a fix or feature this robot uses, from the release notes. Stock being newer is not a reason to move.
 
 ## Areas
 
