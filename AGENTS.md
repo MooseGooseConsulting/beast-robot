@@ -6,7 +6,11 @@ These rules are for whoever reviews a PR as much as for whoever writes it. A rev
 
 ## 1. Challenge every addition
 
-- Check the package first. Before you call something a problem, or write or keep code to handle it, read the docs for the package or tool that owns it. Say what it already does, with a link. If you still want our own code, give the date the problem really happened and say why the package's way isn't enough. If you can't, don't raise it and don't build it.
+- Every time you do something, or every time a change needs to be made, go through a process that involves determining the responsible party or the area of code this should fall under.
+- Be incredibly aware of prior art, including and especially vendor or upstream code.
+- Above all, don't start writing your own solution for everything. That's a critical, critical failure.
+- You're not a unique snowflake. People have had this problem before, whatever your problem is.
+- Before you call something a problem, or write or keep code to handle it, say what the package or tool that owns it already does, with a link. If you still want our own code, give the date the problem really happened and say why the package's way isn't enough. If you can't, don't raise it and don't build it.
 - Before adding anything of our own (a node, script, package, setting, check or wrapper), look for what already does the job:
   - something already in this repo or on the robot: use it or extend it;
   - something upstream (the ROS package, the vendor driver, a newer release): take that.
