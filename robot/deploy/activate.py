@@ -33,7 +33,6 @@ from pathlib import Path
 COMMIT_RE = re.compile(r"\A[0-9a-f]{40}\Z")
 IMAGE_RE = re.compile(r"\Asha256:[0-9a-f]{64}\Z")
 PACKAGE_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9_.\-]*\Z")
-RELEASE_RE = re.compile(r"\A[0-9a-f]{40}-[0-9a-f]{12}\Z")
 MANIFEST_NAME = "beast-manifest.json"
 
 
