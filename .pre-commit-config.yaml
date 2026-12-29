@@ -1,7 +1,4 @@
-# Light staged checks only. Push checks are the native
-# robot/ci/pre-push.sh installed directly as .git/hooks/pre-push (see
-# README.md): the pre-commit framework consumes pre-push stdin itself
-# and dispatches only the first pushed ref.
+# Light staged checks only.
 # Tools that ship as Python packages (ruff, shellcheck-py, actionlint-py)
 # come from the locked uv environment in pyproject.toml; nothing here
 # fixes or reformats files.

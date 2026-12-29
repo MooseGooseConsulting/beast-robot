@@ -28,19 +28,7 @@ uv sync --locked
 uv run pre-commit install --allow-missing-config
 ```
 
-The commit hook checks staged files. Install the push hook separately so
-Git passes it **all** pushed refs, including branches other than `HEAD`.
-The hooks directory is shared by worktrees. Keep any existing hook:
-
-```bash
-hook=$(git rev-parse --git-path hooks/pre-push)
-if [ ! -e "$hook" ]; then
-    install -m 755 robot/ci/pre-push.sh "$hook"
-fi
-```
-
-Run `bash robot/ci/checks.sh` for quick local checks. On push the hook
-runs them in a temporary worktree for each distinct pushed commit.
+The commit hook checks staged files. Run `bash robot/ci/checks.sh` for quick local checks.
 
 ## Build and deploy
 
