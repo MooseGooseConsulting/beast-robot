@@ -8,7 +8,7 @@ The ROS 2 Lyrical base installation.
 
 ## Allowed
 
-- Stock pick installed, not wired (initial stock pack, [setup step 3](areas.md#setting-up-an-area)).
+- Stock pick installed, not wired (initial stock pack, [plan step 1](areas.md#build-up-plan)).
 - Builder only: prefer the signed ROS upstream repository for `python3-catkin-pkg*`, `python3-rospkg*`, `python3-rosdistro*` and `python3-colcon-*`, including `python3-colcon-common-extensions`.
 
 ## Removed

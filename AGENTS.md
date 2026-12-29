@@ -16,7 +16,7 @@ Each area doc (`docs/areas/NN-*.md`) records what its area allows and what it ha
 
 ## 3. Our own numbers
 
-Every limit, timeout, rate or threshold in our own code needs a reason from the list in `docs/areas/areas.md` ("Stock and departures"). Without one, the mechanism goes, or the number is measured on the robot before merge and that measurement becomes its reason. Safety numbers follow the same rule.
+Every limit, timeout, rate or threshold in our own code needs a reason: a line in the vendor's code, a hardware fact with its source, or a problem seen on this robot. Without one, the mechanism goes, or the number is measured on the robot before merge and that measurement becomes its reason. Safety numbers follow the same rule.
 
 ## 4. The robot manifest
 
