@@ -8,7 +8,7 @@ This is the plan we are carrying out now: put stock code on the robot for every 
 
 ### Step 1. Lay down stock
 
-- **Pick.** For each area, the stock pick is the newest version, on the day of the pick, that runs on this robot's platform: the Ubuntu 24.04 arm64 that the allowed JetPack ships. For ROS packages that is the version in NVIDIA's Isaac ROS apt repo; for code with no package, the newest release that builds on that platform. "Newest" applies to this pick only.
+- **Pick.** For each area, the stock pick is the newest version, on the day of the pick, that runs on this robot's platform: the Ubuntu 24.04 arm64 that the allowed JetPack ships. For ROS packages that is the version in NVIDIA's Isaac ROS apt repo; for code with no package, the newest release that builds on that platform.
 - **What counts as stock.** A Lyrical package, the device maker's own driver, firmware or SDK, or an established single-purpose open-source package. Waveshare's ESP32 firmware is the device maker's; Waveshare's ROS code (`ugv_ws`) is not stock.
 - **Record it once.** The area doc's Stock section names the pick, its version and a link. It is the reference the area is compared against and is not updated when newer releases appear.
 - **Install it all together.** For the areas picked on 2026-12-21, Allowed starts as the stock pick installed and not wired up (the initial stock pack), unless the area doc records a different decision.
