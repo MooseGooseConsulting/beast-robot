@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Portable host checks: shell and Python syntax, config files that parse,
-# build inputs, workflow lint, and the pytest suites under robot/ci/tests
-# and robot/deploy/tests. Runs inside the repository's uv environment
+# build inputs, workflow lint, and the pytest suite under robot/ci/tests.
+# Runs inside the repository's uv environment
 # (pyproject.toml, uv.lock: PyYAML, pytest, shellcheck, actionlint), so no
 # apt-installed tools are needed on the host or in CI.
 set -euo pipefail
