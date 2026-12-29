@@ -33,6 +33,19 @@ This is the plan we are carrying out now: put stock code on the robot for every 
 - The area doc now says what is stock, what we changed and why, and what we removed and why.
 - The plan no longer applies to that area. Nobody resets it to stock. It changes only by new decisions under `AGENTS.md`.
 
+### Still to build: the allowed list and the sweep
+
+Nothing below exists yet.
+
+One file, the robot manifest, lists everything allowed on the robot. Each entry links to the area doc that holds its reason. Its path is not yet chosen. It is not the build manifest: the per-build record `docs/build/build.md` rule 7 describes, which lists what one build consumed and produced.
+
+- **Baseline:** the JetPack image area 1 allows (its package list).
+- **Software:** what the release and the host setup install on top.
+- **Data locations:** each with a label, what writes it, why it is kept, for how long, and whether it is backed up (recordings, maps, calibration, logs).
+- **OS state:** each item named (SSH host keys, Wi-Fi and Tailscale state).
+
+The sweep deletes unlisted software. Unlisted data stops the deploy and is reported until a PR lists it or allows its deletion. A new data location exists only once a PR adds it to the manifest.
+
 ## Areas
 
 - [01 OS and host](01-os-and-host.md)
