@@ -5,7 +5,7 @@ Nav2 navigation and frontier exploration.
 ## Stock
 
 - `ros-lyrical-nav2-bringup` 1.5.2-2noble.20261118.094609, apt (`robot/apt-packages.txt`). [navigation2](https://github.com/ros-navigation/navigation2)
-- `ros-lyrical-navigation2` 1.5.2-2noble.20261118.075916, apt (`robot/apt-packages.txt`). [navigation2](https://github.com/ros-navigation/navigation2)
+- `ros-lyrical-navigation2` 1.5.2-2noble.20261118.075916, apt, installed as a dependency of `ros-lyrical-nav2-bringup`. [navigation2](https://github.com/ros-navigation/navigation2)
 - `m-explore-ros2` (`explore_lite`), commit `326cf8a` on `main`, source (`robot/sources.repos`). It has no releases. [m-explore-ros2](https://github.com/robo-friends/m-explore-ros2)
 
 ## Allowed

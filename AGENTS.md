@@ -22,7 +22,7 @@ Stock is the reference each area is compared against, recorded once in its area 
 
 Any other reason ("best practice", "to be safe", "chosen without a test") does not count, and the departure is removed.
 
-Versions are separate from departures. The version installed or pinned is the one the area doc's Allowed section names. A version moves, up or down, only by a recorded decision that names a fix or feature this robot uses, from the release notes. Stock being newer is not a reason to move.
+Versions are separate from departures. The version installed or pinned is the one the area doc's Stock section names and its Allowed section allows (for source dependencies, as pinned in `robot/sources.repos`). A version moves, up or down, only by a recorded decision that names a fix or feature this robot uses, from the release notes. Stock being newer is not a reason to move.
 
 ## 4. Our own numbers
 
@@ -30,7 +30,7 @@ Every limit, timeout, rate or threshold in our own code needs a reason from rule
 
 ## 5. The robot manifest
 
-One file, the robot manifest, lists everything allowed on the robot. Each entry links to the area doc that holds its reason.
+One file, the robot manifest, lists everything allowed on the robot. Each entry links to the area doc that holds its reason. Its path is not yet chosen. It is not the build manifest: the per-build record `docs/build/build.md` rule 7 describes, which lists what one build consumed and produced.
 
 - **Baseline:** the JetPack image area 1 allows (its package list).
 - **Software:** what the release and the host setup install on top.

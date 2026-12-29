@@ -4,7 +4,7 @@ Rosbag recording, diagnostics, host metrics, and backup.
 
 ## Stock
 
-- `ros-lyrical-rosbag2` 0.33.4-1noble.20261118.082734, apt (`robot/apt-packages.txt`). [ros2/rosbag2](https://github.com/ros2/rosbag2)
+- `ros-lyrical-rosbag2` 0.33.4-1noble.20261118.082734, apt, installed as a dependency of `ros-lyrical-ros-base`. [ros2/rosbag2](https://github.com/ros2/rosbag2)
 - `ros-lyrical-diagnostic-aggregator` 4.4.7-1noble.20261118.012405, apt (`robot/apt-packages.txt`). [ros/diagnostics](https://github.com/ros/diagnostics)
 - `ros-lyrical-diagnostic-updater` 4.4.7-1noble.20261118.012400, apt (`robot/apt-packages.txt`). [ros/diagnostics](https://github.com/ros/diagnostics)
 
