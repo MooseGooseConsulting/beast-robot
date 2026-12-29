@@ -39,30 +39,12 @@ These rules are for whoever reviews a PR as much as for whoever writes it. A rev
 - With no reason, the number and what it controls go, or the number is measured on the robot and that measurement becomes its reason.
 - Safety numbers are no exception.
 
-## 6. What goes where
+## 6. This repo is public
 
-- Code and configuration: this repo.
-- Secrets: Doppler.
-- Bulk data and binaries (recordings, maps, CAD, photos): Garage.
-- This repo is public. Use hostnames, never IP addresses, and keep details of the house out of it.
-- Software on the robot that nobody decided on gets removed. It is not worked around or kept "just in case".
+- No secrets, IP addresses or details of the house go in it. Use hostnames.
+- Secrets live in Doppler. Bulk data and binaries (recordings, maps, CAD, photos) live in Garage.
 
-## 7. One owner per exclusive device
-
-- Exactly one process opens each exclusive device: the motor board's serial port, the OAK-D Lite, each lidar.
-- Everything else gets that device's data over ROS topics. This needs no extra node or arbitration.
-
-## 8. One publisher per transform
-
-- In anything that runs together, one node publishes `odom → base_footprint` and one publishes `map → odom`.
-- A conflict is fixed by switching a publisher off.
-
-## 9. When unsure, stop and ask
-
-- When a rule, a decision or a fact is unclear, say so in the PR or ask the owner.
-- Fill a gap only with what the docs, a vendor's source or a measurement supports. Never with a guess, a new layer, or something copied from another codebase or another robot.
-
-## 10. Docs
+## 7. Docs
 
 - Write down only what we would not already know from the code or the git history.
 - Docs say what is, not what happened. Dates that are facts, such as versions and when a measurement was taken, belong.
