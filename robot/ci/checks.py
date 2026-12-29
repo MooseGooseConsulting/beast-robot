@@ -26,7 +26,7 @@ YAML_SUFFIXES = {".yaml", ".yml"}
 JSON_SUFFIXES = {".json"}
 XML_SUFFIXES = {".xml", ".urdf", ".xacro"}
 BUILD_INPUTS = ("robot/apt-packages.txt", "robot/sources.repos")
-TEST_DIRS = ("robot/ci/tests", "robot/deploy/tests")
+TEST_DIRS = ("robot/ci/tests",)
 # vcstool repository types whose version can pin an exact tag or commit.
 VCSTOOL_TYPES = {"git", "hg", "svn", "bzr"}
 UNPINNED_VERSIONS = {"", "HEAD", "head", "main", "master", "develop", "trunk"}

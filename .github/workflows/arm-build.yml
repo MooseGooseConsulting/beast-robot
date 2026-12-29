@@ -15,18 +15,24 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04-arm
-    env:
-      # Empty means no builder host: deploy.sh --build-only then uses the
-      # runner's native local Docker, exactly as it does on a workstation.
-      BEAST_BUILDER_SSH_HOST: ""
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Disk before build
         run: df -h
-      - name: Build only (native local Docker)
-        run: bash robot/deploy/deploy.sh --build-only
+      - name: Build the builder image
+        run: docker build -t beast-robot -f robot/builder/Dockerfile robot
+      - name: Build in the container
+        # The committed robot/ tree goes in on stdin and the install tar
+        # comes out on stdout (docs/build/build.md).
+        run: |
+          mkdir -p ci-results
+          image_id=$(docker image inspect --format '{{.Id}}' beast-robot)
+          git archive HEAD:robot | docker run --rm -i --network none \
+            -e BEAST_COMMIT="$(git rev-parse HEAD)" -e BEAST_IMAGE_ID="$image_id" \
+            beast-robot bash -c 'd=$(mktemp -d); tar -xf - -C "$d"; cd "$d"; bash ci/build.sh' \
+            > ci-results/install.tar
       - name: Report build output and disk
         run: |
           df -h
