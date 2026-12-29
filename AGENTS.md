@@ -7,7 +7,8 @@ ROS 2 Lyrical stack for a Waveshare UGV Beast (Jetson Orin Nano), built up from 
 - Before adding anything of our own (a node, script, package, setting, check or wrapper), look for what already does the job:
   - something already in this repo or on the robot: use it or extend it;
   - something upstream (the ROS package, the vendor driver, a newer release): take that.
-- We write our own only when neither does the job, and the owner decides that. Say what you looked at and why it didn't fit.
+- Looking means reading the code. Read how the package you are working with already does the thing: its source, its parameters and its own tools, upstream if it is not on disk. Its README, a search result or what you remember is not enough. For example, RTAB-Map manages its own databases: read how before writing anything that manages them.
+- We write our own only when neither does the job, and the owner decides that. Say what you read, with the file or link, and why it didn't fit.
 - What we do add is the smallest thing that does the job. No extra checks, fallbacks or safeguards ride along with it.
 
 ## 2. Decisions live in the area docs
