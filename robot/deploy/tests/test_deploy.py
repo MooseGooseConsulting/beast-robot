@@ -8,11 +8,12 @@ faked), so no robot, builder, Docker daemon or network is ever touched.
 Platforms: activate.py runs on the Linux robot, so cases that replace an
 existing directory symlink via os.replace() are POSIX-only there -- Windows
 raises WinError 5 for that replace, so those cases are skipped on Windows
-(and run in full on Linux/macOS). The portable client build checks in
+(and run in full on Linux). The portable client build checks in
 DeployTest (build-only, refusal before any deploy, remote bad image, and a
 first install-tar / remote deploy) run on Windows Git Bash too, using POSIX
 (MSYS) temp paths for every path handed to Bash. Run the full suite on
-Linux/macOS with: python3 robot/deploy/tests/test_deploy.py -v
+Linux (stock macOS Bash 3.2 cannot run the remote-builder cases) with:
+python3 robot/deploy/tests/test_deploy.py -v
 """
 
 import io
@@ -46,11 +47,11 @@ BASH = shutil.which("bash")
 # WinError 5, whatever the test does around it. Cases needing a *second*
 # successful switch (or a rollback over an existing `current`) are therefore
 # POSIX-only and are skipped on Windows only -- they run in full on
-# Linux/macOS. Everything that never replaces `current` stays portable.
+# Linux. Everything that never replaces `current` stays portable.
 POSIX_SYMLINK_REPLACE_SKIP = (
     "requires POSIX os.replace() over an existing directory symlink "
     "(Windows raises WinError 5); activate.py targets the Linux robot, "
-    "this case runs on Linux/macOS")
+    "this case runs on Linux")
 requires_posix_symlink_replace = unittest.skipIf(
     IS_WINDOWS, POSIX_SYMLINK_REPLACE_SKIP)
 
