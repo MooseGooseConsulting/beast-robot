@@ -66,3 +66,8 @@ Only the root has a `README.md`; every other doc is named for what it describes.
 2. A recorded decision beats an agent's judgement.
 3. A sourced fact beats a stock default.
 4. When a sourced fact contradicts a recorded decision, stop and ask (rule 8); the decision is re-made in a PR.
+
+## 12. Versions
+
+- Use the most up-to-date version that works on this robot, for every package, driver and tool.
+- Stay on an older one only for a reason written in the area doc: the newer one causes a problem here, or moving to it gives this robot nothing (JetPack, area 01).
