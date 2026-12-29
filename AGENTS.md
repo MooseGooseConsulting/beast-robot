@@ -2,9 +2,13 @@
 
 ROS 2 Lyrical stack for a Waveshare UGV Beast (Jetson Orin Nano), built up from stock. Before working in an area, read its doc in `docs/areas/`. Before building, read `docs/build/build.md`.
 
-## 1. Default deny
+## 1. Challenge every addition
 
-Something is on the robot, in the build or in the config only when a decision in this repo allows it. Anything else is removed: not worked around, not kept "just in case", not quietly re-added.
+- Before adding anything of our own (a node, script, package, setting, check or wrapper), look for what already does the job:
+  - something already in this repo or on the robot: use it or extend it;
+  - something upstream (the ROS package, the vendor driver, a newer release): take that.
+- We write our own only when neither does the job, and the owner decides that. Say what you looked at and why it didn't fit.
+- What we do add is the smallest thing that does the job. No extra checks, fallbacks or safeguards ride along with it.
 
 ## 2. Decisions live in the area docs
 
@@ -71,7 +75,7 @@ Only the root has a `README.md`; every other doc is named for what it describes.
 
 ## 12. Precedence
 
-1. Default deny (rule 1) beats adding things.
+1. Challenging an addition (rule 1) comes before adding it.
 2. A recorded decision beats an agent's judgement.
 3. A sourced fact beats a stock default.
 4. When a sourced fact contradicts a recorded decision, stop and ask (rule 9); the decision is re-made in a PR.
