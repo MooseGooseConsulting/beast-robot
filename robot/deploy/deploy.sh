@@ -10,13 +10,13 @@
 # runs Docker; with BEAST_BUILDER_SSH_HOST set it runs on that builder host:
 # one persistent SSH pipe to `$HOME/bin/beast-builder wake` (prints READY,
 # EOF stops it) stays open while the image helper and `docker run` execute
-# over separate SSH connections that first `. ~/beast-builder/env.sh`. The
-# builder's details stay on the builder. Locally the same committed tar is
-# also the `docker build` context, fed on stdin so no host path (working
-# tree, MSYS temp dir) reaches Docker from Git Bash. Either way the tar is
-# unpacked in a temporary directory inside the container and
-# `bash ci/build.sh` runs there with BEAST_COMMIT and BEAST_IMAGE_ID set;
-# its stdout (the install tar) is the build output.
+# over separate SSH connections; only the `docker run` one first runs
+# `. ~/beast-builder/env.sh`. The builder's details stay on the builder.
+# Locally the same committed tar is also the `docker build` context, fed on
+# stdin so no host path (working tree, MSYS temp dir) reaches Docker from
+# Git Bash. Either way the tar is unpacked in a temporary directory inside
+# the container and `bash ci/build.sh` runs there with BEAST_COMMIT and
+# BEAST_IMAGE_ID set; its stdout (the install tar) is the build output.
 #
 # A real deploy or rollback names its robot with --target; there is no
 # default target. The install tar and activate.py are streamed over SSH
