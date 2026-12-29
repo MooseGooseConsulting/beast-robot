@@ -9,15 +9,15 @@ Run this robot on stock software wherever stock fits: for each area, the newest 
 ## How it fits together
 
 - **On the robot:** the JetPack/Ubuntu baseline plus the stock ROS apt packages from [robot/apt-packages.txt](robot/apt-packages.txt), and the built release described below. Nothing is built on the robot.
-- **Built off-robot:** only what has no apt package — our own ROS packages and vendor drivers that ship as source ([robot/sources.repos](robot/sources.repos)). Builds run in a native arm64 Ubuntu 24.04 container matching the robot, locally, on a GitHub ARM runner, or on a remote builder host over SSH; the result is an install tar whose manifest records the source commit, builder image and installed apt versions. See the [build spec](docs/build/build.md).
-- **Onto the robot:** a deploy stages that tar as a new immutable release under `/opt/beast-robot` and only then switches the `current` symlink, so rollback is switching back. Checks run at stage, PR and deploy. See [area 16](docs/areas/16-deploy-and-checks.md).
+- **Built off-robot:** only what has no apt package — our own ROS packages and vendor drivers that ship as source ([robot/sources.repos](robot/sources.repos)). Builds run in a native arm64 Ubuntu 24.04 container matching the robot, on a GitHub ARM runner or any arm64 Docker host; the result is an install tar whose manifest records the source commit, builder image and installed apt versions. See the [build spec](docs/build/build.md).
+- **Onto the robot:** not decided yet. See [area 16](docs/areas/16-deploy-and-checks.md).
 - **Decisions:** one doc per area (01 OS through 16 deploy and checks) in [docs/areas/](docs/areas/areas.md), each recording what it allows, what it removed and why.
 
 ## Start here
 
 - [Agent rules](AGENTS.md) — the rules this project works under.
 - [Areas](docs/areas/areas.md) — hardware and software decisions, their reasons and open questions.
-- [Build spec](docs/build/build.md) — how software with no apt package is to be built, what each build records, and the [remote builder contract](docs/build/build.md#remote-builder-contract) a builder host must meet.
+- [Build spec](docs/build/build.md) — how software with no apt package is to be built and what each build records.
 - [Feature audit](docs/lyrical-feature-audit.md) and [track dynamics](docs/track-dynamics.md) — references from the previous stack, `beast-lyrical`, as of 21 December 2026, kept to check the work here against.
 
 ## Development setup
@@ -31,16 +31,10 @@ uv run pre-commit install --allow-missing-config
 
 The commit hook checks staged files. Run `bash robot/ci/checks.sh` for quick local checks.
 
-## Build and deploy
+## Build
 
-Run `bash robot/deploy/deploy.sh --build-only` with native ARM64 Docker,
-or set `BEAST_BUILDER_SSH_HOST` to use the [remote builder](docs/build/build.md#remote-builder-contract).
-The result is `ci-results/install.tar`. No robot is needed.
-
-When the workspace contains packages, `bash robot/deploy/deploy.sh --target HOST`
-builds and installs a release. Use `--target HOST --rollback RELEASE` to
-switch back. See [deployment prerequisites](docs/areas/16-deploy-and-checks.md).
+The [ARM build workflow](.github/workflows/arm-build.yml) builds the builder image and runs `robot/ci/build.sh` in it. Its two Docker commands work the same on any arm64 Docker host. The result is `ci-results/install.tar`. No robot is needed.
 
 ## Current status
 
-The [apt packages](robot/apt-packages.txt) and [source dependencies](robot/sources.repos) describe the intended stack. A build without ROS packages checks the build tools only. It cannot be activated on the robot.
+The [apt packages](robot/apt-packages.txt) and [source dependencies](robot/sources.repos) describe the intended stack. A build without ROS packages checks the build tools only.
