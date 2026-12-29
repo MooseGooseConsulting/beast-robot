@@ -15,13 +15,11 @@ These rules are for whoever reviews a PR as much as for whoever writes it. A rev
 - We write our own only when nothing that exists does the job. That is a decision, so raise it as an explicit decision point in the PR: what we are adding, what you read (the file or link), and why it didn't fit. Do not write an ADR or any other decision file for it.
 - What we do add is the smallest thing that does the job. No extra checks, fallbacks or safeguards ride along with it.
 
-## 2. Key decisions get written down
+## 2. Write down why, as you go
 
-- When we make a key decision, write it down right then, before moving on: what, the date and why, in a line or two.
-- It goes in the doc for that part of the robot, or at the very least in a comment next to the code.
-- Write only what was actually decided. Your own choice is not a decision: raise it as a decision point in the PR.
-- No ADRs and no decision lists.
-- Before working on a part of the robot, read its doc.
+- Whatever you add or change, say why, right where it is: a comment on the line, or the docs for that part of the robot when it covers more than a line.
+- Write it when you do it, not in a summary at the end.
+- A setting or a number with no why doesn't go in. "Best practice" and "to be safe" are not a why.
 
 ## 3. Nothing one-off goes in the repo
 
@@ -35,18 +33,12 @@ These rules are for whoever reviews a PR as much as for whoever writes it. A rev
 - This goes for every package, driver and tool on this robot.
 - Stay on an older one only for a reason written in the docs: the newer one causes a problem here, or moving to it gives this robot nothing (JetPack, area 01).
 
-## 5. Our own numbers need a reason
-
-- Every limit, timeout, rate or threshold in our own code has its reason next to it: a line in the vendor's code, a hardware fact with its source, or a problem seen on this robot.
-- With no reason, the number and what it controls go, or the number is measured on the robot and that measurement becomes its reason.
-- Safety numbers are no exception.
-
-## 6. This repo is public
+## 5. This repo is public
 
 - No secrets, IP addresses or details of the house go in it. Use hostnames.
 - Secrets live in Doppler. Bulk data and binaries (recordings, maps, CAD, photos) live in Garage.
 
-## 7. Docs
+## 6. Docs
 
 - Write down only what we would not already know from the code or the git history.
 - Docs say what is, not what happened. Dates that are facts, such as versions and when a measurement was taken, belong.
